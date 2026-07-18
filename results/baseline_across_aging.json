@@ -210,9 +210,9 @@
       },
       "certified_rho": {
         "lqr_fixed": 1.731,
-        "lqr_gs": 1.688,
+        "lqr_gs": 1.731,
         "lqr_fixed_audit": 0.01415,
-        "lqr_gs_audit": 0.01991,
+        "lqr_gs_audit": -0.03036,
         "alpha": 4.0
       },
       "pi_transient": {

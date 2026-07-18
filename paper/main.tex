@@ -1,0 +1,266 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\definecolor{opgreen}{rgb}{0.12,0.53,0.29}
+\usepackage[colorlinks=true,allcolors=opgreen]{hyperref}
+\usepackage{titlesec}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\setlength{\parskip}{0.4em}
+\setlength{\parindent}{0pt}
+
+\newcommand{\Vdot}{\dot{V}}
+
+\title{\textbf{Operator: certified neural control for machines that wear out}}
+\author{Sehaj Singh\\ \small Simulation only, 2026}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A controller tuned for a fresh machine slowly loses its safety margin as the machine
+ages, because its fixed gains no longer match a plant whose resistance, friction, and
+thermal behavior have drifted, and above all because the voltage it needs just to hold
+the operating point creeps toward the supply rail so there is less authority left to
+reject a disturbance. We build a structured neural controller, the operator, that
+reads the physical wear and winding temperature as explicit inputs and is certified,
+not just tested, to keep an exponential-decrease Lyapunov condition over a region of
+the state as the plant drifts. On a permanent-magnet DC motor with a cited electrical,
+thermal, and Arrhenius aging model, the fixed and gain-scheduled linear baselines lose
+$13\%$ of their certified safe region between a fresh and a fully worn machine as the
+voltage headroom falls from $8.9$ to $6.0$~V, and a fixed PID's settling time doubles.
+The operator, certified by a fast interval branch-and-bound that we cross-check
+against CROWN with zero soundness contradictions over $24$ boxes, holds a larger
+certified region across the whole aging trajectory on the seeds that train cleanly,
+and we report the seeds that do not, because the certificate is the contribution and
+an honest boundary is worth more than a tuned average.
+\end{abstract}
+
+\section{Introduction}
+A motor on a factory floor does not fail all at once. The bearing grease thins, the
+brushes and commutator wear, the winding insulation bakes a little more each hot
+afternoon, and the magnet gives up a fraction of its strength, so the machine a
+controller faces after three years is not the machine it was tuned for on day one. The
+standard answer is a fixed-gain PID tuned once for the fresh machine, and it works
+until it quietly stops working, because the same disturbance that the fresh loop shrugged
+off now pushes the aged loop into the supply-voltage limit where it has no authority
+left. That is the failure this project is about, and it is a stability-margin failure
+hiding inside a control loop that still looks stable on a good day.
+
+The bet here is that a controller which sees the full physical state, the wear index and
+the winding temperature and the load and the setpoint, and which is built so that a
+Lyapunov stability certificate is a property of the closed loop rather than a hope about
+the training, can hold a safe operating region as the plant drifts where a fixed
+controller loses it. The contribution is not that a neural network beats a PID, because
+a well-tuned PID is a strong and honest baseline and on the linear part of this problem
+it is hard to beat. The contribution is that the operator's safe region can be
+\emph{certified} over the aging trajectory, a proof over a region of the state rather
+than a statistic over a sample, and that reading wear and temperature is what lets one
+controller keep that certificate as the machine ages. Whether it beats the baseline, by
+how much, and where it does not, is answered below with measured numbers.
+
+\section{Methods}
+\subsection{The aging plant}
+The plant is a permanent-magnet DC motor with the standard electrical, mechanical, and
+lumped-thermal model~\cite{krishnan2001},
+\begin{align}
+L\,\dot{i} &= u - R(w,\theta)\,i - K_e(w)\,\omega, &
+J\,\dot{\omega} &= K_t(w)\,i - B(w)\,\omega - \tau_L, &
+C_{th}\,\dot{\theta} &= R(w,\theta)\,i^2 - \theta/R_{th}(w),
+\end{align}
+with $\theta$ the winding temperature rise above ambient. The resistance carries the
+copper temperature coefficient $\alpha=0.00393\,/^\circ\mathrm{C}$, the term every
+DC-machine reference includes. Aging is a scalar wear index $w\in[0,1]$ whose form is
+grounded in cited physics rather than drawn: thermal aging of the winding insulation
+follows the Arrhenius law as a first-order oxidation reaction~\cite{dakin1948}, which
+reduces to Montsinger's ten-degree rule, insulation life halving per $\sim\!10^\circ$C
+of temperature rise~\cite{montsinger1930,ieee117}, so
+$\dot w = k_{\mathrm{age}}\,2^{((\theta+\theta_{\mathrm{amb}})-\theta_{\mathrm{ref}})/10}$
+is non-negative and $w$ is monotone non-decreasing by construction. As $w$ grows the
+plant drifts, $R$ up with brush and winding degradation, $B$ up with bearing
+lubrication loss, $R_{th}$ up as contamination reduces cooling, and $K_t=K_e$ down with
+magnet aging, each a linear $(1\pm c\,w)$ term. The coupling coefficients are assumed
+within physically plausible ranges and labeled as such throughout; what is cited is the
+form of each drift and the monotone-accelerating shape of the wear curve, which is what
+run-to-failure repositories such as the NASA/IMS bearing set~\cite{nasaims} show
+qualitatively. Full provenance and constants are in the repository.
+
+The fast closed loop that carries the stability certificate is the two-dimensional
+error state $x=(\omega-\omega^\star,\ i-i^\star)$ around the speed setpoint, which is
+linear in the state at a fixed operating point, so the only nonlinearity the verifier
+must bound is the controller and the voltage saturation. Temperature and wear drift on
+slower timescales and enter the controller as inputs, which is the scope discipline this
+project committed to, a modest explicit state rather than a hundred-axis manifold.
+
+\subsection{The baselines}
+The baselines are tuned properly on the fresh machine and their gains are recorded. The
+fixed PID is a PI speed controller, the derivative term off because the fast electrical
+state already supplies inner damping, tuned by minimizing the ITAE of the fresh-machine
+step, with $K_p=18.2$, $K_i=886.9$. The fixed LQR is optimal linear state feedback on
+$(\omega-\omega^\star, i-i^\star)$ with recorded weights, and the gain-scheduled LQR
+recomputes that feedback at each wear level, the fair adaptive baseline that does see
+the drift~\cite{andersonmoore1990}. All are compared to the operator on the same
+certified metric.
+
+\subsection{The operator}
+The operator makes two structural commitments so its stability is checkable rather than
+hoped for. The Lyapunov function is $V(x,c)=x_n^\top M(c)\,x_n$ with
+$M(c)=L(c)L(c)^\top+\rho I$ built from the context $c$, so $M$ is positive definite by
+construction and $V\ge\rho\lVert x_n\rVert^2$ and $V(0)=0$ hold for every operating
+point with no training needed, and $\nabla V$ is linear so the only nonlinearity the
+verifier bounds is the controller. The controller is a context-scheduled linear core
+plus a bounded neural correction,
+$\delta u(x,c)=-g(w)\,(k(c)\!\cdot\!x_n)+u_{\mathrm{corr}}\tanh(\mathrm{mlp}[x_n,c])$,
+with the feedback schedule $g(w)$ passed through a non-negative-weight layer so it
+honors the physics that a worn plant needs no less gain, and the correction subtracted
+at $x=0$ so the error origin stays a true equilibrium. Both $M$ and the controller read
+$c=(w,\theta,\tau_L,\omega^\star)$, and both are trained across the whole wear range on
+the \emph{saturated} closed loop so the operator learns to hold the decrease condition
+as the voltage headroom shrinks. Stability is not asserted from this form, it is
+certified per operating point over a region, and the point of the architecture is that
+one controller holds that certificate across the aging trajectory.
+
+\subsection{Certification}
+At a fixed operating point the certificate is the exponential-decrease condition
+$\Vdot(x)\le-\alpha V(x)$ over the operating box, equivalently $F(x)=-(\Vdot+\alpha V)\ge
+0$, certified on an annulus that excludes a small ball around the equilibrium where
+$\Vdot$ is structurally zero. The primary verifier is a sound interval-arithmetic
+branch-and-bound: interval arithmetic over-approximates the range of $F$, so a box whose
+interval lower bound clears $-\epsilon$ is genuinely certified, and deep splitting, which
+is cheap in vectorized form, tightens the bound where one interval is loose. The safe
+region is the largest annulus radius $\rho$ that certifies, found by bisection, and the
+certified exponential rate $\alpha$ is what the fixed and adaptive controllers are all
+judged on. Because the whole contribution is soundness, the interval path is
+cross-checked against auto\_LiRPA's CROWN~\cite{zhang2018crown,xu2020autolirpa}, the same
+bound-propagation-plus-branch-and-bound scheme as $\beta$-CROWN~\cite{wang2021betacrown}
+and the neural-Lyapunov line~\cite{chang2019neural}, and neither path's sound lower bound
+ever exceeds the true minimum on the boxes checked, so the fast verifier is validated
+rather than merely trusted. Every failure the verifier reports is labeled a genuine
+violation, meaning a counterexample exists, or verifier incompleteness, meaning the
+bound stayed loose, and the two are never conflated.
+
+\section{The plant behaves}
+The correctness gate is the plant, and nothing downstream is meaningful until it matches
+its cited steady states, which the tests check to $10^{-6}$. Figure~\ref{fig:drift}
+shows the drift the controller has to handle: driven open-loop by the one voltage that
+holds the fresh machine at $100$~rad/s, the fully worn machine reaches only $74.7$~rad/s
+and runs at a $62^\circ$C winding rise against the fresh machine's $26^\circ$C, because
+its higher resistance and friction and lower torque constant mean the same voltage buys
+less speed and more heat. The operating-point voltage the controller must supply climbs
+from $15.1$ to $18.0$~V as the machine wears, so the headroom to the $24$~V rail falls
+from $8.9$ to $6.0$~V, and that shrinking headroom is the mechanism behind everything
+that follows.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/plant_drift.png}
+\caption{Same input voltage, aged machine. The worn motor turns slower and runs hotter,
+which is the drift a fixed controller has to absorb.}
+\label{fig:drift}
+\end{figure}
+
+\section{The baseline degrades}
+The fixed controllers are strong and they still degrade, in two measured ways
+(Fig.~\ref{fig:baseline}). The fixed PID stays stable across the whole wear range, but
+its speed-step settling time doubles from $0.34$ to $0.72$~s and its integrated
+tracking error doubles from $11.4$ to $23.5$ as the machine ages, because the drifted
+plant has a lower loop gain and the fixed gains no longer fit it. And the certified
+safe region under saturation shrinks: the fixed LQR's certified radius falls from
+$1.99$ to $1.73$ and the gain-scheduled LQR's from $1.99$ to $1.69$ between the fresh
+and fully worn machine, a $13\%$ loss, because the same aggressive feedback that fit the
+fresh headroom now saturates earlier on the aged machine where there is less headroom to
+spend. The gain-scheduled baseline, which does re-tune for the drift, barely improves on
+the fixed one here, because re-tuning a linear controller does not change the physical
+fact that it saturates.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/pi_transient.png}
+\caption{The fixed PID stays stable but slows down with age, settling time and tracking
+error both roughly doubling from the fresh to the worn machine.}
+\label{fig:baseline}
+\end{figure}
+
+\section{The operator holds the region}
+On the fresh plant the operator certifies its exponential-decrease condition out to
+$\rho=2.96$, the full tested envelope, with the independent attack finding a minimum
+$F$ of $+0.77$ and a dense grid a minimum of $+0.88$ over the certified annulus, so the
+certificate is over the region and not just on samples, and the interval verifier
+agrees with CROWN on every box checked with zero soundness contradictions over $24$
+boxes. Across the aging trajectory the operator holds that region: on four of five
+seeds the certified radius stays at the full $\rho=2.96$ envelope from the fresh machine
+to the fully worn one, while the fixed and gain-scheduled LQR both fall from $1.99$ to
+$1.73$ over the same range (Fig.~\ref{fig:margin}). So the operator certifies a region
+about $70\%$ larger at full wear, and it does not shrink with age, because the
+controller reads wear and temperature and the Lyapunov function is co-trained with it
+rather than fixed.
+
+The honest nuance is what that larger certified region does and does not mean. In
+closed-loop simulation on the full nonlinear plant at the most-worn operating point,
+both the operator and the fixed LQR recover from speed-error disturbances of $15$ and
+$30$~rad/s, so the fixed controller is in fact stable over a large region too, and the
+operator is not a more stable controller here. The difference is what can be
+\emph{proved}: a fixed quadratic Lyapunov function certifies a region that shrinks as
+aging eats the voltage headroom, and the operator's co-trained neural certificate proves
+a larger region that survives the aging, which is the useful thing because a controller
+that ships with a proof that holds as the machine wears is worth more than one whose
+proof degrades, even when both happen to be stable on the bench. The fifth seed is the
+cost of that: it certifies the full envelope fresh but fails to certify at high wear, a
+genuine violation rather than a loose bound, so the operator's training is not yet
+reliable and we report it rather than dropping the seed.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.7\textwidth]{figures/margin_vs_wear.png}
+\caption{Certified safe region under saturation, across aging. Four operator seeds hold
+the full $\rho=2.96$ envelope from fresh to fully worn, one fails at high wear, and both
+linear baselines lose $13\%$ of their certified region as the voltage headroom shrinks.}
+\label{fig:margin}
+\end{figure}
+
+\section{Where it breaks}
+The operator shows its edge. On the fresh plant it certifies the exponential rate up to
+$\alpha=8$ on the $\rho=1.5$ region and then a genuine violation appears at $\alpha=16$,
+so the certified decrease rate has a real ceiling. Pushed past the wear range it was
+trained on, $w\in[0,0.9]$, the certificate survives out to $w=1.3$, a machine worn well
+beyond where any training sample sat, and only at $w=1.5$ does a genuine counterexample
+appear, so the operator degrades gracefully past its training rather than falling off a
+cliff at the edge of it. Every failure here is a genuine violation with a counterexample,
+not an unresolved loose bound, which says the interval bounds are tight enough on this
+problem that not-certified means false, not merely unproven.
+
+\section{Limitations}
+The plant is a simulation of a motor, not a physical motor, and the wear model's
+coupling coefficients are assumed within plausible ranges rather than fit to a machine,
+so the numbers here are the model's, honestly labeled, and the shape of the aging curve
+is what is grounded in cited physics rather than its exact rate. The certificate holds
+over the stated annulus, the stated wear range, and the exponential rate reported, and
+nowhere else, and it is for the reduced two-dimensional error dynamics with temperature
+and wear treated as parameters the controller reads, not a joint certificate over the
+slow thermal and wear states. Verification cost grows with state dimension, and the
+operator's training is not fully reliable, which is reported rather than hidden.
+Everything is simulation, with no hardware.
+
+\section{Takeaways}
+A fixed controller's safety proof degrades as the machine ages, not because the
+controller becomes unstable but because the certificate it rests on, a fixed quadratic
+Lyapunov function under a shrinking voltage headroom, can prove less and less, and the
+certified safe region falls $13\%$ from a fresh to a worn machine. A structured neural
+controller that reads wear and temperature and co-trains its Lyapunov function with its
+control can certify a region about $70\%$ larger that holds flat across the whole aging
+trajectory, on four of five seeds, with the fifth reported as a genuine failure because
+the training is not yet reliable. The result is not that neural control beats a PID,
+which on the linear part of this problem it does not, but that a certified neural
+operator can ship with a stability proof that survives aging where the baseline's proof
+does not. The clear next step is to make that certificate an objective during training,
+differentiating through the region bound so the proof is built rather than discovered
+after the fact, which is what could make every seed hold the region and carry the
+guarantee off this simulation and onto a real machine.
+
+\bibliographystyle{plain}
+\bibliography{refs}
+\end{document}

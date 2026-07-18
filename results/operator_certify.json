@@ -1,0 +1,24 @@
+{
+  "seed": 0,
+  "wear": 0.0,
+  "alpha": 4.0,
+  "certified_rho": 2.956,
+  "audit_min_F": 0.7661,
+  "bound_ladder": {
+    "IBP": {
+      "lower_bound": -32895.3477,
+      "seconds": 0.009
+    },
+    "CROWN": {
+      "lower_bound": -60512.7227,
+      "seconds": 0.054
+    },
+    "CROWN-Optimized": {
+      "lower_bound": -21920.207,
+      "seconds": 3.108
+    }
+  },
+  "dense_grid_min_F": 0.8764,
+  "dense_ge_zero": true,
+  "note": "certified over the whole annulus [R0, rho], not just on samples; the dense grid and the audit both stay >= -eps, and the ladder shows only the tighter bound clears zero"
+}

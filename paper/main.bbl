@@ -1,0 +1,67 @@
+\begin{thebibliography}{10}
+
+\bibitem{andersonmoore1990}
+Brian D.~O. Anderson and John~B. Moore.
+\newblock {\em Optimal Control: Linear Quadratic Methods}.
+\newblock Prentice Hall, 1990.
+
+\bibitem{chang2019neural}
+Ya-Chien Chang, Nima Roohi, and Sicun Gao.
+\newblock Neural lyapunov control.
+\newblock In {\em Advances in Neural Information Processing Systems (NeurIPS)},
+  2019.
+
+\bibitem{dakin1948}
+T.~W. Dakin.
+\newblock Electrical insulation deterioration treated as a chemical rate
+  phenomenon.
+\newblock {\em Transactions of the American Institute of Electrical Engineers},
+  67(1):113--122, 1948.
+
+\bibitem{ieee117}
+{IEEE}.
+\newblock Ieee standard test procedure for evaluation of systems of insulation
+  materials for random-wound ac electric machinery.
+\newblock Technical Report Std 117-1974, IEEE, 1974.
+
+\bibitem{krishnan2001}
+R.~Krishnan.
+\newblock {\em Electric Motor Drives: Modeling, Analysis, and Control}.
+\newblock Prentice Hall, 2001.
+
+\bibitem{nasaims}
+J.~Lee, H.~Qiu, G.~Yu, and J.~Lin.
+\newblock Rexnord technical services, ims bearing data set, nasa prognostics
+  center of excellence data repository.
+\newblock NASA Ames Research Center, Moffett Field, CA, 2007.
+
+\bibitem{montsinger1930}
+V.~M. Montsinger.
+\newblock Loading transformers by temperature.
+\newblock {\em Transactions of the American Institute of Electrical Engineers},
+  49(2):776--790, 1930.
+
+\bibitem{wang2021betacrown}
+Shiqi Wang, Huan Zhang, Kaidi Xu, Xue Lin, Suman Jana, Cho-Jui Hsieh, and
+  J.~Zico Kolter.
+\newblock Beta-crown: Efficient bound propagation with per-neuron split
+  constraints for neural network robustness verification.
+\newblock In {\em Advances in Neural Information Processing Systems (NeurIPS)},
+  2021.
+
+\bibitem{xu2020autolirpa}
+Kaidi Xu, Zhouxing Shi, Huan Zhang, Yihan Wang, Kai-Wei Chang, Minlie Huang,
+  Bhavya Kailkhura, Xue Lin, and Cho-Jui Hsieh.
+\newblock Automatic perturbation analysis for scalable certified robustness and
+  beyond.
+\newblock In {\em Advances in Neural Information Processing Systems (NeurIPS)},
+  2020.
+
+\bibitem{zhang2018crown}
+Huan Zhang, Tsui-Wei Weng, Pin-Yu Chen, Cho-Jui Hsieh, and Luca Daniel.
+\newblock Efficient neural network robustness certification with general
+  activation functions.
+\newblock In {\em Advances in Neural Information Processing Systems (NeurIPS)},
+  2018.
+
+\end{thebibliography}

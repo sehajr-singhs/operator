@@ -1,0 +1,51 @@
+{
+  "seed": 0,
+  "wear": 0.9,
+  "n_boxes": 24,
+  "ibp_lower_bound_sound": true,
+  "crown_lower_bound_sound": true,
+  "soundness_contradictions": 0,
+  "note": "both interval and CROWN lower bounds stay at or below the dense true minimum on every box, so neither over-certifies; the fast interval path is validated against CROWN, not merely trusted",
+  "sample": [
+    {
+      "ibp_lb": 291.0385,
+      "crown_lb": 178.3578,
+      "dense_min": 369.7353
+    },
+    {
+      "ibp_lb": 908.7426,
+      "crown_lb": 1107.2269,
+      "dense_min": 1123.0544
+    },
+    {
+      "ibp_lb": 5273.109,
+      "crown_lb": 6241.2876,
+      "dense_min": 6328.2346
+    },
+    {
+      "ibp_lb": 4577.6289,
+      "crown_lb": 5819.7168,
+      "dense_min": 5871.5901
+    },
+    {
+      "ibp_lb": -296.0075,
+      "crown_lb": -1199.1374,
+      "dense_min": 26.6536
+    },
+    {
+      "ibp_lb": -5.4674,
+      "crown_lb": -674.1303,
+      "dense_min": 53.8681
+    },
+    {
+      "ibp_lb": 1682.4617,
+      "crown_lb": 2557.9888,
+      "dense_min": 2685.7481
+    },
+    {
+      "ibp_lb": 6.0886,
+      "crown_lb": 263.2934,
+      "dense_min": 274.7241
+    }
+  ]
+}

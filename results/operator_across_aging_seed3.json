@@ -1,0 +1,72 @@
+{
+  "seed": 3,
+  "alpha": 4.0,
+  "rho_max": 3.0,
+  "wears": [
+    0.0,
+    0.15,
+    0.3,
+    0.45,
+    0.6,
+    0.75,
+    0.9
+  ],
+  "rows": [
+    {
+      "wear": 0.0,
+      "headroom": 8.887,
+      "operator_rho": 2.956,
+      "operator_audit": 0.58324,
+      "fixed_lqr_rho": 1.994,
+      "gs_lqr_rho": 1.994
+    },
+    {
+      "wear": 0.15,
+      "headroom": 8.553,
+      "operator_rho": 2.956,
+      "operator_audit": 0.56872,
+      "fixed_lqr_rho": 1.994,
+      "gs_lqr_rho": 1.994
+    },
+    {
+      "wear": 0.3,
+      "headroom": 8.174,
+      "operator_rho": 2.956,
+      "operator_audit": 0.52017,
+      "fixed_lqr_rho": 1.994,
+      "gs_lqr_rho": 1.95
+    },
+    {
+      "wear": 0.45,
+      "headroom": 7.74,
+      "operator_rho": 2.956,
+      "operator_audit": 0.67104,
+      "fixed_lqr_rho": 1.95,
+      "gs_lqr_rho": 1.95
+    },
+    {
+      "wear": 0.6,
+      "headroom": 7.241,
+      "operator_rho": 2.956,
+      "operator_audit": 0.65775,
+      "fixed_lqr_rho": 1.906,
+      "gs_lqr_rho": 1.862
+    },
+    {
+      "wear": 0.75,
+      "headroom": 6.663,
+      "operator_rho": 2.956,
+      "operator_audit": 0.70831,
+      "fixed_lqr_rho": 1.819,
+      "gs_lqr_rho": 1.819
+    },
+    {
+      "wear": 0.9,
+      "headroom": 5.988,
+      "operator_rho": 2.956,
+      "operator_audit": 0.75219,
+      "fixed_lqr_rho": 1.731,
+      "gs_lqr_rho": 1.731
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "seed": 0,
+  "rows": [
+    {
+      "wear": 0.0,
+      "disturbance": 15.0,
+      "operator": {
+        "final_error": 0.006,
+        "recovered": true
+      },
+      "fixed_lqr": {
+        "final_error": 0.0007,
+        "recovered": true
+      }
+    },
+    {
+      "wear": 0.0,
+      "disturbance": 30.0,
+      "operator": {
+        "final_error": 0.0115,
+        "recovered": true
+      },
+      "fixed_lqr": {
+        "final_error": 0.0007,
+        "recovered": true
+      }
+    },
+    {
+      "wear": 0.9,
+      "disturbance": 15.0,
+      "operator": {
+        "final_error": 0.0123,
+        "recovered": true
+      },
+      "fixed_lqr": {
+        "final_error": 0.0025,
+        "recovered": true
+      }
+    },
+    {
+      "wear": 0.9,
+      "disturbance": 30.0,
+      "operator": {
+        "final_error": 0.0238,
+        "recovered": true
+      },
+      "fixed_lqr": {
+        "final_error": 0.0038,
+        "recovered": true
+      }
+    }
+  ],
+  "note": "both controllers recover from large speed-error disturbances on the aged plant in simulation, so the operator's certified-region advantage is a larger provable region, not a more stable controller"
+}

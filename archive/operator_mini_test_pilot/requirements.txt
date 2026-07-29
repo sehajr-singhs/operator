@@ -1,0 +1,12 @@
+# Pinned to the interpreter that produced every number in results/.
+# Python 3.13.9 (Anaconda) on Windows 11, CPU only, no GPU.
+# torch was pinned to 2.11.0 by installing auto_LiRPA from GitHub main (see NOTES.md).
+numpy==2.3.5
+scipy==1.16.3
+matplotlib==3.10.6
+torch==2.11.0
+# The verifier is auto_LiRPA from GitHub main (installs as 0.7.2), NOT the PyPI wheel,
+# because the PyPI build lacks the operators the bound propagation here relies on:
+#   pip install --ignore-requires-python git+https://github.com/Verified-Intelligence/auto_LiRPA.git
+# On this host, set KMP_DUPLICATE_LIB_OK=TRUE before importing torch (Anaconda+torch
+# OpenMP workaround). The Makefile does this for you.

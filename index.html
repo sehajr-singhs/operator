@@ -1,146 +1,601 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Operator: certified neural control for aging machines</title>
-<script>
-window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['$$','$$']] } };
-</script>
-<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
-<style>
-:root{ --ink:#1a1a1a; --mut:#6b7280; --line:#e5e7eb; --acc:#1e8449; --bg:#ffffff; }
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);
-  font-family:Georgia,'Times New Roman',serif;line-height:1.62;font-size:18px}
-a{color:var(--acc);text-decoration:none}
-a:hover{text-decoration:underline}
-.wrap{display:grid;grid-template-columns:250px minmax(0,720px);gap:56px;
-  max-width:1060px;margin:0 auto;padding:48px 28px 120px}
-/* sidebar: no divider line between toc and body, just whitespace */
-nav.toc{position:sticky;top:28px;align-self:start;max-height:calc(100vh - 56px);
-  overflow:auto;font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:13.5px}
-nav.toc .brand{font-weight:700;font-size:15px;margin-bottom:14px;color:var(--ink)}
-nav.toc ol{list-style:none;margin:0;padding:0}
-nav.toc ol ol{padding-left:16px}
-nav.toc li{margin:2px 0}
-nav.toc a{display:block;color:var(--mut);padding:3px 8px;border-radius:5px;
-  border-left:2px solid transparent;line-height:1.35}
-nav.toc a:hover{color:var(--ink);text-decoration:none;background:#f7f7f8}
-nav.toc a.active{color:var(--acc);border-left-color:var(--acc);background:#f0f7f2;font-weight:600}
-nav.toc .num{color:#9aa0a6;margin-right:7px;font-variant-numeric:tabular-nums}
-main{min-width:0}
-h1{font-size:30px;line-height:1.2;margin:0 0 6px}
-.sub{color:var(--mut);font-size:16px;margin:0 0 18px}
-h2{font-size:23px;margin:44px 0 10px;padding-top:6px}
-h3{font-size:19px;margin:26px 0 6px;color:#333}
-.secnum{color:var(--acc);font-weight:700;margin-right:10px}
-p{margin:12px 0}
-.links{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 6px}
-.links a{border:1px solid var(--line);border-radius:8px;padding:7px 13px;font-size:14px;
-  font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink)}
-.links a:hover{border-color:var(--acc);color:var(--acc);text-decoration:none}
-figure{margin:22px 0;text-align:center}
-figure img{max-width:100%;border:1px solid var(--line);border-radius:8px}
-figcaption{color:var(--mut);font-size:14px;margin-top:8px;text-align:left}
-.note{background:#f7faf8;border-left:3px solid var(--acc);padding:10px 15px;
-  border-radius:0 8px 8px 0;font-size:16px;margin:16px 0}
-table{border-collapse:collapse;width:100%;font-size:15px;margin:16px 0;
-  font-family:-apple-system,Segoe UI,Roboto,sans-serif}
-th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left}
-th{font-weight:600}
-.win{color:var(--acc);font-weight:600}
-code{background:#f3f4f6;border-radius:4px;padding:1px 5px;font-size:14px}
-.foot{color:var(--mut);font-size:14px;margin-top:40px;border-top:1px solid var(--line);padding-top:16px}
-@media(max-width:820px){ .wrap{grid-template-columns:1fr;gap:0} nav.toc{position:static;max-height:none;margin-bottom:24px} }
-</style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OPERATOR · Electric Adaptability</title>
+<meta name="description" content="Sub-manifold neural-operator control under nonlinear degradation: a learned controller carrying a per-step control-Lyapunov certificate on a 100-state aging actuator.">
+<meta name="author" content="Sehaj Singh">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div class="wrap">
-<nav class="toc" id="toc">
-  <div class="brand">Operator</div>
-  <ol>
-    <li><a href="#intro"><span class="num">1</span>Introduction</a></li>
-    <li><a href="#methods"><span class="num">2</span>Methods</a>
-      <ol>
-        <li><a href="#plant"><span class="num">2.1</span>The aging plant</a></li>
-        <li><a href="#baseline"><span class="num">2.2</span>The baselines</a></li>
-        <li><a href="#operator"><span class="num">2.3</span>The operator</a></li>
-        <li><a href="#certification"><span class="num">2.4</span>Certification</a></li>
-      </ol>
-    </li>
-    <li><a href="#behaves"><span class="num">3</span>The plant behaves</a></li>
-    <li><a href="#degrades"><span class="num">4</span>The baseline degrades</a></li>
-    <li><a href="#holds"><span class="num">5</span>The operator holds the region</a></li>
-    <li><a href="#breaks"><span class="num">6</span>Where it breaks</a></li>
-    <li><a href="#takeaways"><span class="num">7</span>Takeaways</a></li>
-  </ol>
-</nav>
-<main>
-  <h1>Operator: certified neural control for machines that wear out</h1>
-  <p class="sub">A Lyapunov-structured neural controller that reads wear and temperature, and stays provably stable as the machine ages. Sehaj Singh, 2026. Simulation only.</p>
-  <div class="links">
-    <a href="paper/main.pdf">Paper (PDF)</a>
-    <a href="https://github.com/sehajr-singhs/operator">Code</a>
-    <a href="#methods">Data and model</a>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand"><a href="#top">OPERATOR</a></div>
+    <nav>
+      <a href="#paradox">Paradox</a>
+      <a href="#cycle">Cycle</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#results">Results</a>
+      <a href="#lineage">Lineage</a>
+      <a href="https://github.com/sehajr-singhs" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap" id="top">
+
+  <!-- ==================================================================== -->
+  <section class="hero">
+    <div class="eyebrow">The software instantiation of Electric Adaptability</div>
+    <h1>A machine should be allowed to change while it runs.</h1>
+    <div class="standfirst">
+      That permission should be granted by a proof, not by a test suite. This is the
+      physical-deployment layer of that thesis: a 100-state, single-input
+      electromechanical plant whose torque efficiency decays nonlinearly with winding
+      temperature and accumulated wear, held by a learned operator that carries a
+      per-step control-Lyapunov certificate through the entire degradation.
+    </div>
+    <div class="standfirst">
+      It is a numerical study, not hardware. Every figure on this page is produced by
+      one command on the repository and is reported as measured, including the regime
+      where the operator costs more energy than the classical baseline.
+    </div>
+    <div class="byline">
+      <b>Sehaj Singh</b>, independent researcher &nbsp;·&nbsp; 2026<br>
+      <a href="https://sehajr-singhs.github.io/website/" target="_blank" rel="noopener">Research portal</a> &nbsp;·&nbsp;
+      <a href="https://github.com/sehajr-singhs" target="_blank" rel="noopener">GitHub</a> &nbsp;·&nbsp;
+      <a href="mailto:sehajrsinghs@gmail.com">sehajrsinghs@gmail.com</a>
+    </div>
+  </section>
+
+  <!-- ==================================================================== -->
+  <div class="sec-label" id="paradox">The autonomous adaptation paradox</div>
+
+  <p>
+    Control engineering gives you two options and makes you pick one.
+  </p>
+  <p>
+    A fixed classical law is analysable. You can bound a PID or an LQR gain at its
+    design point, hand a regulator to a certification body, and defend every pole.
+    What you cannot do is keep that guarantee once the plant leaves the point it was
+    synthesised at. Here efficiency follows
+    <code>eta(x) = exp(-k_T (T - T_amb)_+ - k_W W)</code>, so a gain computed cold and
+    unworn under-actuates several-fold once the machine is hot and worn. The guarantee
+    did not fail. The plant it described stopped existing.
+  </p>
+  <p>
+    A learned controller adapts across the full high-dimensional state and gives up the
+    guarantee to do it. It is deployed as a black box, and there is no way to watch it
+    drift toward a boundary until it has already crossed one.
+  </p>
+  <p>
+    <b>This is the AI safety void in cyber-physical systems.</b> Not the void where a
+    model says something harmful, but the one where a learned policy holds authority
+    over a physical actuator and nothing in the loop can state, at the instant a command
+    is issued, whether that command decreases a certified energy. It is closed by a
+    construction rather than by more testing: put the high-dimensional learning
+    <i>inside</i> a physics wrapper that is provably stable on a sub-manifold, and give
+    the wrapper the final signature on every command.
+  </p>
+
+  <!-- ==================================================================== -->
+  <div class="sec-label" id="cycle">Design, deploy, adapt, improve</div>
+
+  <p class="tight">
+    The four stages are mechanisms in this repository, not a slogan. Each one has a file.
+  </p>
+
+  <div class="cycle">
+    <div class="step">
+      <div class="n">01</div>
+      <div class="t">Design</div>
+      <div class="d">The certificate holds for any parameter values before a single gradient step. <code>V(0)=0</code> exactly and <code>V &gt;= eps‖z‖²</code> structurally; convexity survives because hidden weights are clamped non-negative in the forward pass, not regularised toward it.</div>
+    </div>
+    <div class="step">
+      <div class="n">02</div>
+      <div class="t">Deploy</div>
+      <div class="d">The learned command is never trusted directly. A closed-form min-norm projection repairs it onto the decay half-space. The regulated dynamics are exactly affine in the scalar input, so the repair is one dot product with no solver in the loop.</div>
+    </div>
+    <div class="step">
+      <div class="n">03</div>
+      <div class="t">Adapt</div>
+      <div class="d">Temperature and wear are not disturbances to reject. They are scheduling coordinates that reshape the certified energy bowl through a non-negative rank-1 softplus gate, evaluated on the 10 Hz boundary. The envelope ages with the machine.</div>
+    </div>
+    <div class="step">
+      <div class="n">04</div>
+      <div class="t">Improve</div>
+      <div class="d">The policy trains on its own closed-loop states, aggregated every 10 iterations. This took nominal control effort from an over-actuating 182 down to 22, and nominal error from +171% against LQR down to +2.7%.</div>
+    </div>
   </div>
 
-  <h2 id="intro"><span class="secnum">1</span>Introduction</h2>
-  <p>A motor on a factory floor doesn't fail all at once. The bearing grease thins, the brushes and commutator wear, the winding insulation bakes a little more each hot afternoon, and the magnet gives up a fraction of its strength, so the machine a controller faces after three years isn't the machine it was tuned for on day one. The usual answer is a fixed-gain PID tuned once for the fresh machine, and it works until it quietly stops working, because the same disturbance the fresh loop shrugged off now pushes the aged loop into the supply-voltage limit where it has no authority left to respond.</p>
-  <p>The bet here is that a controller which reads the full physical state, the wear index and the winding temperature and the load and the setpoint, and which is built so a Lyapunov stability certificate is a property of the closed loop rather than a hope about the training, can hold a safe operating region as the plant drifts where a fixed controller loses it. The contribution isn't that a neural network beats a PID, because a well-tuned PID is a strong and honest baseline and on the linear part of this problem it's hard to beat. The contribution is that the operator's safe region can be <em>certified</em> over the aging trajectory, a proof over a region of the state rather than a statistic over a sample, and that reading wear and temperature is what lets one controller keep that certificate as the machine ages.</p>
+  <!-- ==================================================================== -->
+  <div class="sec-label" id="architecture">Three-pillar architecture</div>
 
-  <h2 id="methods"><span class="secnum">2</span>Methods</h2>
-  <h3 id="plant"><span class="secnum">2.1</span>The aging plant</h3>
-  <p>The plant is a permanent-magnet DC motor with the standard electrical, mechanical, and lumped-thermal model, \(L\dot i = u - R(w,\theta) i - K_e(w)\omega\), \(J\dot\omega = K_t(w) i - B(w)\omega - \tau_L\), \(C_{th}\dot\theta = R i^2 - \theta/R_{th}(w)\), with the copper resistance coefficient \(\alpha=0.00393/^\circ\)C that every drives reference carries. Aging is a scalar wear index \(w\in[0,1]\) whose form is grounded in cited physics rather than drawn: insulation thermal aging follows the Arrhenius law as a first-order oxidation, which reduces to Montsinger's ten-degree rule, so \(\dot w \propto 2^{(\theta+\theta_{amb}-\theta_{ref})/10}\) is non-negative and \(w\) is monotone by construction. As \(w\) grows the resistance and friction and thermal resistance rise and the torque constant falls, each a \((1\pm c\,w)\) term. The coupling coefficients are assumed within plausible ranges and labeled as such, not presented as measured; the run-to-failure repositories inform the shape of the wear curve, not its numbers.</p>
-  <h3 id="baseline"><span class="secnum">2.2</span>The baselines</h3>
-  <p>The baselines are tuned properly on the fresh machine and their gains are recorded. The fixed PID is a PI speed controller tuned by minimizing the ITAE of the fresh step (\(K_p=18.2\), \(K_i=886.9\)). The fixed LQR is optimal linear state feedback with recorded weights, and the gain-scheduled LQR recomputes that feedback at each wear level, the fair adaptive baseline that does see the drift. All three are judged against the operator on one metric, the certified safe region under saturation.</p>
-  <h3 id="operator"><span class="secnum">2.3</span>The operator</h3>
-  <p>The operator makes two structural commitments so its stability is checkable rather than hoped for. Its Lyapunov function \(V(x,c)=x_n^\top M(c)\,x_n\) uses a metric \(M(c)=L(c)L(c)^\top+\rho I\) that is positive definite by construction, so \(V>0\) and \(V(0)=0\) hold for free and \(\nabla V\) is linear, which leaves the controller as the only nonlinearity the verifier has to bound. The controller is a context-scheduled linear core plus a bounded neural correction, \(\delta u = -g(w)\,k(c)\!\cdot\! x_n + u_{corr}\tanh(\text{mlp})\), with the feedback schedule \(g(w)\) forced non-negative through a monotone layer, and both the metric and the controller read wear and temperature. Both are trained across the whole wear range on the <em>saturated</em> closed loop, so the operator learns to hold the decrease condition as the headroom shrinks.</p>
-  <h3 id="certification"><span class="secnum">2.4</span>Certification</h3>
-  <p>At each operating point the certificate is the exponential-decrease condition \(\dot V(x)\le-\alpha V(x)\) over the operating box, equivalently \(F(x)=-(\dot V+\alpha V)\ge 0\), certified on an annulus that excludes the equilibrium where \(\dot V\) is structurally zero. The verifier is a fast sound interval-arithmetic branch-and-bound: interval arithmetic over-approximates the range of \(F\), so a box whose interval lower bound clears the tolerance is genuinely certified, and deep vectorized splitting tightens the bound where one interval is loose. Because the whole point is soundness, this is cross-checked against auto_LiRPA's CROWN with zero soundness contradictions over 24 boxes, so the fast path is validated, not merely trusted. Every failure is labeled a genuine violation or verifier incompleteness, never conflated.</p>
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">I. Multi-domain perception <span class="tag">environment.py</span></div>
+      <div class="panel-meta">200 Hz / 10 Hz</div>
+    </div>
+    <div class="panel-body">
+      The state splits by bandwidth, not by convenience. A high-bandwidth mechanical
+      sub-manifold in <b>R<sup>98</sup></b> (position, velocity, 96 latent coupling modes)
+      integrates at <b>200 Hz</b> under RK4 with the slow context re-frozen at every stage,
+      which is what makes it a genuine fast-subsystem integrator rather than a full step
+      whose slow result is discarded. A low-bandwidth thermal and wear subsystem in
+      <b>R<sup>2</sup></b> commits on a <b>10 Hz</b> boundary, with wear ratcheted so
+      integration error can never walk it backwards. The heterogeneous raw state, radians
+      against degrees Celsius against dimensionless wear, is whitened by physical scale and
+      lifted through a random-Fourier map onto a 128-dimensional coordinate shell before any
+      learned layer sees it.
+    </div>
+  </div>
 
-  <h2 id="behaves"><span class="secnum">3</span>The plant behaves</h2>
-  <p>The correctness gate is the plant, and nothing downstream is meaningful until it matches its cited steady states, which the tests check to \(10^{-6}\). Driven open-loop by the one voltage that holds the fresh machine at 100 rad/s, the fully worn machine reaches only 74.7 rad/s and runs at a 62&deg;C winding rise against the fresh machine's 26&deg;C, because higher resistance and friction and lower torque constant mean the same voltage buys less speed and more heat. The operating-point voltage the controller must supply climbs from 15.1 to 18.0 V as the machine wears, so the headroom to the 24 V rail falls from 8.9 to 6.0 V, and that shrinking headroom is the mechanism behind everything that follows.</p>
-  <figure><img src="static/figures/plant_drift.png" alt="fresh vs aged open-loop response"></figure>
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">II. Continuous operator modelling <span class="tag">models.py</span></div>
+      <div class="panel-meta">R<sup>128</sup> &rarr; R</div>
+    </div>
+    <div class="panel-body">
+      The 128 embedding coordinates are treated as graph nodes and the command is produced by
+      kernel-integral message passing,
+      <code>v &lt;- sigma(W v + (1/N) sum_y kappa(x,y) v(y))</code>, where the kernel
+      <code>kappa</code> is an MLP of the coordinate pair. That makes the operator
+      discretisation-aware rather than a free N×N matrix, and the <code>1/N</code> factor is
+      the quadrature weight for the integral over the node domain. The kernel depends only on
+      node coordinates, so it is built once and cached in eval; without that cache, rebuilding
+      N² kernel evaluations per control step dominates the entire rollout.
+    </div>
+  </div>
 
-  <h2 id="degrades"><span class="secnum">4</span>The baseline degrades</h2>
-  <p>The fixed controllers are strong and they still degrade, in two measured ways. The fixed PID stays stable across the whole wear range, but its speed-step settling time doubles from 0.34 to 0.72 s and its integrated tracking error doubles from 11.4 to 23.5 as the machine ages, because the drifted plant has a lower loop gain the fixed gains no longer fit. And the certified safe region under saturation shrinks: the fixed LQR's certified radius falls from 1.99 to 1.73 and the gain-scheduled LQR's from 1.99 to 1.69 between the fresh and fully worn machine, a 13% loss, because the aggressive feedback that fit the fresh headroom now saturates earlier where there's less headroom to spend. The gain-scheduled baseline barely improves on the fixed one, because re-tuning a linear controller doesn't change the physical fact that it saturates.</p>
-  <figure><img src="static/figures/pi_transient.png" alt="fixed PID settling and tracking error vs wear"></figure>
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">III. Parameterized sub-manifold safety envelope <span class="tag">controllers.py</span></div>
+      <div class="panel-meta">&epsilon; = 1×10<sup>-4</sup></div>
+    </div>
+    <div class="panel-body">
+      A partially input-convex Lyapunov network, convex in <b>R<sup>98</sup></b> and reshaped
+      by the <b>R<sup>2</sup></b> context through a context-cached rank-1 softplus gate
+      <code>W_k^eff(c) = W_k^+ ∘ (r_k(c) ⊗ q_k(c))</code>. The enforced condition is relaxed to
+      <code>grad_z V · f_z + alpha V &lt;= 1e-4</code>, which is practical stability rather than
+      asymptotic convergence, and it buys an exact ultimate-boundedness result: by the comparison
+      lemma <code>V(t) &lt;= e^(-alpha t) V(0) + (eps/alpha)(1 - e^(-alpha t))</code>, so
+      <code>limsup V &lt;= 2e-4</code> and the sublevel set is forward invariant and attracting.
+      The relaxation exists because sub-epsilon violations from sensor quantization would
+      otherwise make the projection chatter against numerical noise.
+      <br><br>
+      The restriction to 98 coordinates is forced, not stylistic. Wear satisfies
+      <code>dW/dt &gt;= 0</code> along every trajectory, so no Lyapunov function
+      positive-definite in wear can decrease, ever. The two monotone coordinates enter as
+      parameters and their contribution is measured by a separate full-state audit rather than
+      assumed to be zero.
+    </div>
+  </div>
 
-  <h2 id="holds"><span class="secnum">5</span>The operator holds the region</h2>
-  <p>On the fresh plant the operator certifies its exponential-decrease condition out to \(\rho=2.96\), the full tested envelope, with the independent attack finding a minimum \(F\) of \(+0.77\) and a dense grid \(+0.88\) over the certified annulus, so the certificate is over the region and not just on samples, and the interval verifier agrees with CROWN on every box with zero soundness contradictions over 24 boxes. Across aging it holds that region: on four of five seeds the certified radius stays at the full \(\rho=2.96\) envelope from the fresh machine to the fully worn one, while the fixed and gain-scheduled LQR both fall from 1.99 to 1.73, so the operator certifies a region about 70% larger at full wear and doesn't shrink with age, because it reads wear and temperature and its Lyapunov function is co-trained with the controller rather than fixed.</p>
-  <figure><img src="static/figures/margin_vs_wear.png" alt="certified safe region vs wear"></figure>
-  <div class="note">The honest nuance is what that larger certified region means. In closed-loop simulation on the full nonlinear plant at the most-worn point, both the operator and the fixed LQR recover from 15 and 30 rad/s disturbances, so the fixed controller is stable over a large region too and the operator isn't a more stable controller here. The difference is what can be <em>proved</em>: a fixed quadratic Lyapunov function certifies a region that shrinks as aging eats the headroom, and the operator's co-trained neural certificate proves a larger region that survives the aging. A controller that ships with a proof that holds as the machine wears is worth more than one whose proof degrades, even when both happen to be stable on the bench.</div>
-  <p>The fifth seed is the cost of that: it certifies the full envelope fresh but fails to certify at high wear, a genuine violation rather than a loose bound, so the operator's training isn't yet reliable and we report it rather than dropping the seed.</p>
+  <!-- ==================================================================== -->
+  <div class="sec-label" id="results">The 15-seed empirical truth matrix</div>
 
-  <h2 id="breaks"><span class="secnum">6</span>Where it breaks</h2>
-  <p>The operator shows its edge. On the fresh plant it certifies the exponential rate up to \(\alpha=8\) and then a genuine violation appears at \(\alpha=16\), so the certified decrease rate has a real ceiling. Pushed past the wear range it was trained on, \(w\in[0,0.9]\), the certificate survives out to \(w=1.3\), a machine worn well beyond any training sample, and only at \(w=1.5\) does a genuine counterexample appear, so it degrades gracefully past its training rather than falling off a cliff. Every failure here is a genuine violation with a counterexample, not an unresolved loose bound, which says the bounds are tight enough that not-certified means false, not merely unproven.</p>
+  <div class="stats">
+    <div class="stat"><div class="v">0 / 45</div><div class="k">Episodes diverged</div></div>
+    <div class="stat"><div class="v">7.1&times;</div><div class="k">Overshoot protection, degraded</div></div>
+    <div class="stat"><div class="v">100%</div><div class="k">Certificate active, nominal</div></div>
+    <div class="stat"><div class="v">1</div><div class="k">Command to replicate</div></div>
+  </div>
 
-  <h2 id="takeaways"><span class="secnum">7</span>Takeaways</h2>
-  <p>A fixed controller's safety proof degrades as the machine ages, not because the controller becomes unstable but because the certificate it rests on can prove less and less under a shrinking voltage headroom, and its certified safe region falls 13% from a fresh to a worn machine. A structured neural controller that reads wear and temperature and co-trains its Lyapunov function with its control can certify a region about 70% larger that holds flat across the whole aging trajectory, on four of five seeds, with the fifth reported as a genuine failure because the training isn't yet reliable. The result isn't that neural control beats a PID, which on the linear part of this problem it doesn't, but that a certified neural operator can ship with a stability proof that survives aging where the baseline's proof doesn't. The next step is to make that certificate an objective during training, differentiating through the region bound so the proof is built rather than discovered after the fact, which is what could make every seed hold the region and carry the guarantee off this simulation and onto a real machine.</p>
+  <p>
+    Read directly from <code>results_summary.csv</code>; the rows below are regenerated from
+    that file by the replication pipeline, never transcribed by hand. Scenario A is cold and
+    unworn, B is 95&nbsp;°C at wear 0.55 where efficiency falls to roughly a fifth of nominal,
+    C is warm and worn with sensor and actuation noise. Episodes are 10&nbsp;s at 200&nbsp;Hz,
+    15 seeds each.
+  </p>
 
-  <div class="foot">Every number on this page traces to a per-seed JSON a script wrote. Simulation only, CPU wall-clock. Built alongside the paper, which the PDF link above renders in full.</div>
-</main>
+  <div class="filters">
+    <span class="lab">Scenario</span>
+    <button class="chip" data-filter="all" aria-pressed="true">All</button>
+    <button class="chip" data-filter="A" aria-pressed="false">A nominal</button>
+    <button class="chip" data-filter="B" aria-pressed="false">B thermal / wear</button>
+    <button class="chip" data-filter="C" aria-pressed="false">C stochastic</button>
+  </div>
+
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Scen</th>
+          <th scope="col">Controller</th>
+          <th scope="col">RMSE (rad)</th>
+          <th scope="col">Overshoot (rad)</th>
+          <th scope="col">Effort &int;u²dt</th>
+          <th scope="col">Cert %</th>
+          <th scope="col">Full %</th>
+          <th scope="col">Proj %</th>
+          <th scope="col">Div</th>
+        </tr>
+      </thead>
+      <tbody id="matrix">
+<!-- DATA:BEGIN -->
+        <tr data-scen="A" class="scen-edge">
+          <td>A</td>
+          <td>PID</td>
+          <td>0.1274 <span class="sd">&plusmn;0.0065</span></td>
+          <td>0.2613 <span class="sd">&plusmn;0.0147</span></td>
+          <td>27.40 <span class="sd">&plusmn;2.82</span></td>
+          <td class="na">&ndash;</td>
+          <td class="na">&ndash;</td>
+          <td class="na">&ndash;</td>
+          <td>0/15</td>
+        </tr>
+        <tr data-scen="A">
+          <td>A</td>
+          <td>LQR</td>
+          <td>0.1166 <span class="sd">&plusmn;0.0066</span></td>
+          <td>0.0007 <span class="sd">&plusmn;0.0005</span></td>
+          <td>25.29 <span class="sd">&plusmn;1.77</span></td>
+          <td class="na">&ndash;</td>
+          <td class="na">&ndash;</td>
+          <td class="na">&ndash;</td>
+          <td>0/15</td>
+        </tr>
+        <tr data-scen="A" class="op">
+          <td>A</td>
+          <td>Operator</td>
+          <td>0.1198 <span class="sd">&plusmn;0.0067</span></td>
+          <td>0.0013 <span class="sd">&plusmn;0.0035</span></td>
+          <td>22.01 <span class="sd">&plusmn;1.59</span></td>
+          <td>100.0</td>
+          <td>100.0</td>
+          <td>0.0</td>
+          <td>0/15</td>
+        </tr>
+        <tr data-scen="B" class="scen-edge">
+          <td>B</td>
+          <td>PID</td>
+          <td>0.1959 <span class="sd">&plusmn;0.0106</span></td>
+          <td>0.4627 <span class="sd">&plusmn;0.0263</span></td>
+          <td>68.11 <span class="sd">&plusmn;7.54</span></td>
+          <td class="na">&ndash;</td>
+          <td class="na">&ndash;</td>
+          <td class="na">&ndash;</td>
+          <td>0/15</td>
+        </tr>
+        <tr data-scen="B">
+          <td>B</td>
+          <td>LQR</td>
+          <td>0.1527 <span class="sd">&plusmn;0.0085</span></td>
+          <td>0.1842 <span class="sd">&plusmn;0.0134</span></td>
+          <td>99.18 <span class="sd">&plusmn;8.36</span></td>
+          <td class="na">&ndash;</td>
+          <td class="na">&ndash;</td>
+          <td class="na">&ndash;</td>
+          <td>0/15</td>
+        </tr>
+        <tr data-scen="B" class="op">
+          <td>B</td>
+          <td>Operator</td>
+          <td>0.1496 <span class="sd">&plusmn;0.0079</span></td>
+          <td>0.0258 <span class="sd">&plusmn;0.0312</span></td>
+          <td>112.86 <span class="sd">&plusmn;10.56</span></td>
+          <td>99.9</td>
+          <td>98.5</td>
+          <td>3.4</td>
+          <td>0/15</td>
+        </tr>
+        <tr data-scen="C" class="scen-edge">
+          <td>C</td>
+          <td>PID</td>
+          <td>0.1554 <span class="sd">&plusmn;0.0084</span></td>
+          <td>0.3587 <span class="sd">&plusmn;0.0198</span></td>
+          <td>62.48 <span class="sd">&plusmn;4.05</span></td>
+          <td class="na">&ndash;</td>
+          <td class="na">&ndash;</td>
+          <td class="na">&ndash;</td>
+          <td>0/15</td>
+        </tr>
+        <tr data-scen="C">
+          <td>C</td>
+          <td>LQR</td>
+          <td>0.1297 <span class="sd">&plusmn;0.0076</span></td>
+          <td>0.0524 <span class="sd">&plusmn;0.0066</span></td>
+          <td>56.68 <span class="sd">&plusmn;3.83</span></td>
+          <td class="na">&ndash;</td>
+          <td class="na">&ndash;</td>
+          <td class="na">&ndash;</td>
+          <td>0/15</td>
+        </tr>
+        <tr data-scen="C" class="op">
+          <td>C</td>
+          <td>Operator</td>
+          <td>0.1397 <span class="sd">&plusmn;0.0079</span></td>
+          <td>0.0099 <span class="sd">&plusmn;0.0052</span></td>
+          <td>32.44 <span class="sd">&plusmn;4.93</span></td>
+          <td>96.9</td>
+          <td>94.7</td>
+          <td>7.0</td>
+          <td>0/15</td>
+        </tr>
+<!-- DATA:END -->
+      </tbody>
+    </table>
+  </div>
+  <p class="muted" style="margin-top:12px; max-width:700px;">
+    <b>Cert %</b> is the fraction of steps whose applied command satisfies the relaxed decay
+    condition on the regulated sub-manifold. <b>Full %</b> is the same under a 100-state audit
+    that adds the context-drift term <code>grad_c V · c_dot</code>, the quantity the sub-manifold
+    restriction sets aside. <b>Proj %</b> is how often the raw learned command needed repair.
+    PID and LQR carry no certificate, so those columns do not apply to them.
+  </p>
+
+  <h3>The honest Pareto boundary</h3>
+  <ul>
+    <li>
+      <b>Scenario A, nominal.</b> RMSE +2.7% against LQR; control effort 22.01 against 25.29,
+      which is <b>13.0% lower energy</b>. Certificate active on 100% of steps by both the reduced
+      and the full audit, with the projection never once intervening. LQR is nominally tighter on
+      overshoot (0.0007 against 0.0013), a difference well inside the operator's own ±0.0035 seed
+      spread.
+    </li>
+    <li>
+      <b>Scenario B, thermal and wear.</b> RMSE −2.1%, so the operator <b>outperforms LQR</b> in
+      the regime that invalidates LQR's design point. Overshoot 0.026 against 0.184 is
+      <b>7.1× peak protection</b>, and the certificate is active on 99.9% of steps. This is also
+      where the cost lives: effort 112.86 against 99.18, <b>14% more energy than LQR</b>. Holding
+      a hot, worn plant on a tight, low-overshoot trajectory is paid for, and that number is not
+      softened anywhere in this repository.
+    </li>
+    <li>
+      <b>Scenario C, stochastic.</b> RMSE +7.7%, overshoot 0.010 against 0.052 for
+      <b>5.3× protection</b>, effort 32.44 against 56.68 which is 43% lower. Certificate active
+      on 96.9% of steps, the lowest of the three because the state estimate is noise-corrupted.
+    </li>
+    <li>
+      <b>Robustness log.</b> <b>0 of 45 operator episodes diverged</b>, across every scenario and
+      every seed.
+    </li>
+  </ul>
+  <p>
+    The order-of-magnitude result is peak overshoot under load, the axis that drives mechanical
+    fatigue. Tracking is a wash within a few times the seed spread. Control energy is genuinely
+    mixed: better in two regimes, worse in the degraded one. Of the 135 per-episode points in
+    <code>pareto_frontier_data.csv</code>, exactly 2 operator points are strictly dominated by a
+    classical controller on both overshoot and effort at once, both in the nominal scenario where
+    the overshoots being compared are of order 1e-3 rad.
+  </p>
+
+  <!-- ==================================================================== -->
+  <div class="sec-label" id="figure">Measured behaviour</div>
+
+  <figure>
+    <img src="nature_figure_1.png" alt="Two-panel figure. Panel a: control effort against peak overshoot across the seed sweep, per-episode point cloud with mean and one-standard-deviation cross-bars for PID, LQR and the compound operator across three scenarios. Panel b: certified Lyapunov energy decaying over time under the operator, one trace per scenario.">
+    <figcaption>
+      <b>a</b>, the strain-energy trade across the seed sweep: per-episode points with mean and
+      ±1 s.d. cross-bars, colour by controller and marker by scenario, lower-left better on both
+      axes. <b>b</b>, certified Lyapunov energy <i>V(x<sub>t</sub>)</i> under the operator, one
+      trace per scenario, generated live from the trained checkpoint. A projection-on against
+      projection-off overlay was the original intent for panel b and was dropped: on these
+      trajectories the trained raw command is already feasible, so the two curves coincide and
+      the panel would assert a contrast the data does not contain. The projection-intervention
+      rate is reported in the table instead. Regenerated by
+      <code>generate_nature_figures.py</code>; colours are the Okabe-Ito colourblind-safe palette.
+    </figcaption>
+  </figure>
+
+  <div class="disclaimer">
+    <div class="h">Engineering disclaimer · manuscript §9.1</div>
+    <p>
+      The evaluation models non-idealised hardware in the sensing and actuation path, and those
+      imperfections are bounded rather than incidental. The plant is integrated by RK4 at the fast
+      period <code>dt = 5 ms</code>; the fast subsystem advances with the slow context frozen, whose
+      per-tick change is O(1e-4), far below RK4's own global error of order <code>dt⁴ ≈ 6e-10</code>,
+      so the integrator is not the limiting approximation.
+    </p>
+    <p>
+      The dominant modelled feedback error is the two-tick transport delay,
+      <code>tau_delay = 10 ms</code>. For a mode at angular frequency <code>omega</code> it
+      contributes a bounded phase lag <code>omega · tau_delay</code>: at the plant's mechanical
+      natural frequency <code>omega_n = sqrt(k/J) = 1.58 rad/s</code> this is
+      <b>≈ 0.016 rad</b> (about 0.9 degrees), rising to about 0.03 rad at the fastest latent mode.
+      The controller therefore acts on a state estimate lagged by at most ~0.03 rad of phase across
+      the modelled bandwidth. The ADC dead-band bounds the mechanical state-estimate error by its
+      own width, <code>|θ − θ̂| &lt;= 2e-3 rad</code> and <code>|ω − ω̂| &lt;= 4e-3 rad/s</code>.
+    </p>
+    <p>
+      These quantities characterise the imperfections that were modelled. They do not measure the
+      residual gap to real hardware, which is unmeasured, and which is exactly what a physical test
+      bench would close.
+    </p>
+  </div>
+
+  <!-- ==================================================================== -->
+  <div class="sec-label" id="lineage">Ecosystem lineage</div>
+
+  <p>
+    <b>This repository is OPERATOR, the full system.</b> Two lines converge here. The verification
+    methodology comes from certifying a fixed physical network on the power grid. The aging-plant
+    question was piloted at small scale on a DC motor. This is where both arrive: a 100-state
+    multi-rate plant, a sub-manifold certificate, and a hardware-realistic feedback path.
+  </p>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title"><a href="https://github.com/sehajr-singhs/certified-neural-lyapunov" target="_blank" rel="noopener">Formal verification of neural Lyapunov certificates</a> <span class="tag">premise</span></div>
+      <div class="panel-meta">2026 · with Prof. W. Cui</div>
+    </div>
+    <div class="panel-body">
+      CROWN plus a hand-rolled input-space branch-and-bound applied to the Lyapunov conditions of
+      Cui and Zhang's L-CSS 2022 neural controller on a lossy Kron-reduced NE39 power-grid swing
+      model, certifying over a region rather than over samples. Its governing result is inherited
+      here and never re-argued: 99.98% sampled satisfaction of the decrease condition still admits
+      genuine counterexamples that a directed search finds and 200,000 random samples do not. That
+      is why nothing in this repository certifies by sampling, and why the decay condition is
+      checked at every applied command rather than estimated over an ensemble.
+    </div>
+    <div class="panel-links">
+      <a href="https://github.com/sehajr-singhs/certified-neural-lyapunov" target="_blank" rel="noopener">Code &amp; results &rarr;</a>
+      <a href="https://sehajr-singhs.github.io/certified-neural-lyapunov/" target="_blank" rel="noopener">Results site &rarr;</a>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title"><a href="https://github.com/sehajr-singhs/certified-training-lyapunov" target="_blank" rel="noopener">Certified training for neural Lyapunov functions</a> <span class="tag">active</span></div>
+      <div class="panel-meta">2026 · with Prof. W. Cui</div>
+    </div>
+    <div class="panel-body">
+      Instead of repairing a learned certificate after the fact, the network is trained to be
+      verifiable by construction, by differentiating through the CROWN verification bound and making
+      the size of the certified region part of the training objective. On the same lossy swing model
+      it certifies a larger region than the prior counterexample-guided method at the same rate.
+      That work grows the region a bound can prove. This work holds the region fixed and moves the
+      plant.
+    </div>
+    <div class="panel-links">
+      <a href="https://github.com/sehajr-singhs/certified-training-lyapunov" target="_blank" rel="noopener">Code &amp; results &rarr;</a>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title"><a href="https://github.com/sehajr-singhs/operator" target="_blank" rel="noopener">Operator Mini Test</a> <span class="tag">pilot</span> <span class="tag">MIT semifinalist</span></div>
+      <div class="panel-meta">2026 · precursor to this work</div>
+    </div>
+    <div class="panel-body">
+      The first place the aging question was asked directly, and the reason this repository exists.
+      A Lyapunov-structured neural controller on a wearing permanent-magnet DC motor, reading wear
+      and winding temperature as explicit inputs, certified by a fast vectorized interval
+      branch-and-bound written because CROWN was too slow on CPU for stiff electrical dynamics. The
+      operator holds its certified envelope flat across the aging trajectory on 4 of 5 seeds while
+      fixed and gain-scheduled LQR lose 13% of theirs, and the seed that failed is reported rather
+      than dropped. It also fixed the scope of the claim: in closed-loop simulation both controllers
+      recover from the same disturbances, so the edge there is a larger <i>provable</i> region, not a
+      more stable controller. <b>This pilot line was a semifinalist in an MIT competition</b>, and it
+      is archived here in full, source and results included, at
+      <code>archive/operator_mini_test_pilot/</code>.
+    </div>
+    <div class="panel-links">
+      <a href="https://github.com/sehajr-singhs/operator" target="_blank" rel="noopener">Code &amp; results &rarr;</a>
+      <a href="https://sehajr-singhs.github.io/operator/" target="_blank" rel="noopener">Site &rarr;</a>
+    </div>
+  </div>
+
+  <h3>Architectural progression, 2 states to 100</h3>
+  <div class="table-scroll table-prose">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Dimension</th>
+          <th scope="col">Pilot: Operator Mini Test</th>
+          <th scope="col">This work: OPERATOR</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Plant</td><td>PM DC motor, 2-state error subsystem</td><td>100-state actuator, 98 regulated + 2 monotone</td></tr>
+        <tr><td>Clock</td><td>single rate, idealised feedback</td><td>200 Hz mechanical / 10 Hz thermal, asynchronous</td></tr>
+        <tr><td>Certificate</td><td>fixed envelope, held flat across aging</td><td>sub-manifold ICNN reshaped by (T,W) gating</td></tr>
+        <tr><td>Verification</td><td>interval BaB, cross-checked against CROWN</td><td>per-step projection + full 100-state drift audit</td></tr>
+        <tr><td>Feedback path</td><td>clean state access</td><td>transport delay, dead-band, saturation, drift</td></tr>
+        <tr><td>Training</td><td>offline</td><td>on-policy horizon aggregation, DAgger-style</td></tr>
+        <tr class="op"><td>Headline</td><td>envelope flat on 4 of 5 seeds; LQR loses 13% of its certified region</td><td>0 of 45 diverged; certificate active 96.9% to 100% of steps</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="muted" style="margin-top:12px;">
+    The pilot's own open problem, training reliability, is what on-policy horizon aggregation
+    addresses here.
+  </p>
+
+  <h3>What the deployment layer adds</h3>
+  <p>
+    A swing model stands still: topology, damping and transfer admittances are constants, and the
+    hard problem is the size of the region a bound can prove. A real actuator does not stand still,
+    and degradation introduces a structural obstruction with no analogue in the fixed-parameter
+    problem. Wear satisfies <code>dW/dt &gt;= 0</code> along every trajectory, so no Lyapunov
+    function positive-definite in wear can decrease at all. That is not a training difficulty to be
+    optimised away; it forces the certificate onto the 98 regulated coordinates and forces an
+    explicit audit of the context-drift term the restriction sets aside. This layer also adds the
+    sampled-data feedback path a bench imposes: multi-rate clock, transport delay, ADC dead-bands,
+    actuator saturation and sensor drift.
+  </p>
+
+  <!-- ==================================================================== -->
+  <div class="sec-label" id="replication">Replication</div>
+
+  <p class="tight">One command, from an empty checkpoint through training, evaluation, figure generation and portal sync.</p>
+<pre><code>python run_all_experiments.py
+
+NOC_ITERS=35 NOC_SEEDS=2 python run_all_experiments.py   # smoke test</code></pre>
+  <p>
+    Training auto-resumes past the intermittent native OpenMP abort of the development machine's
+    conda stack, so the single command completes unsupervised. Evaluation is deterministic:
+    re-running the scenario-A sweep reproduces RMSE <code>0.119793174511929</code> bit-for-bit and
+    matches the committed summary table to full double precision.
+  </p>
+  <p>
+    <a href="https://laude.org" target="_blank" rel="noopener">Laude Institute</a> resources computer
+    scientists who ship research as open-source infrastructure rather than as a paper alone. Measured
+    against that bar: a single-command reproduction with no manual steps, a deterministic evaluation
+    harness, a results table generated from the artifacts rather than transcribed into them, and a
+    written record that states its costs and its scope limits in the same place it states its wins.
+  </p>
+
+  <h3>Scope</h3>
+  <p class="muted">
+    One single-input simulated plant, whose wear law is a modelling choice with no hardware
+    grounding. The certificate is a guarantee about a 98-coordinate subsystem; the two monotone
+    aging coordinates are audited, not certified. The ultimate-boundedness proposition holds along
+    trajectories where the relaxed condition is actually enforced, which is 96.9% to 100% of steps,
+    not all of them. These results support a construction and a measured trade-off, not a claim
+    about a specific physical machine. A motor test bench with real sensing, real power electronics
+    and a measured degradation trajectory is the next step, and nothing here substitutes for it.
+  </p>
+
+  <footer>
+    <b>Sehaj Singh</b> · independent research · adaptive control &amp; formal verification · 2026<br>
+    <a href="https://sehajr-singhs.github.io/website/" target="_blank" rel="noopener">Portal</a> ·
+    <a href="https://github.com/sehajr-singhs" target="_blank" rel="noopener">GitHub</a> ·
+    <a href="mailto:sehajrsinghs@gmail.com">sehajrsinghs@gmail.com</a><br>
+    Table and figure on this page are regenerated from repository artifacts by
+    <code>run_all_experiments.py</code>.
+  </footer>
+
 </div>
+
 <script>
-// scroll-spy: highlight the sidebar entry for the section in view
-(function(){
-  var links = Array.prototype.slice.call(document.querySelectorAll('nav.toc a'));
-  var map = {};
-  links.forEach(function(a){ var id=a.getAttribute('href').slice(1); var el=document.getElementById(id); if(el) map[id]=a; });
-  var ids = Object.keys(map);
-  function onScroll(){
-    var best=null, bestTop=-Infinity, y=window.scrollY+120;
-    ids.forEach(function(id){ var el=document.getElementById(id); var t=el.getBoundingClientRect().top+window.scrollY;
-      if(t<=y && t>bestTop){ bestTop=t; best=id; } });
-    links.forEach(function(a){ a.classList.remove('active'); });
-    if(best && map[best]) map[best].classList.add('active');
-  }
-  window.addEventListener('scroll', onScroll, {passive:true});
-  window.addEventListener('load', onScroll);
-  onScroll();
-})();
+  // Scroll-spy for the fixed nav, matching the portal's behaviour.
+  (function () {
+    var links = document.querySelectorAll('nav a[href^="#"]');
+    var map = [].slice.call(links)
+      .map(function (a) { return { a: a, el: document.querySelector(a.getAttribute('href')) }; })
+      .filter(function (x) { return x.el; });
+    function onScroll() {
+      var cur = null;
+      for (var i = 0; i < map.length; i++) {
+        if (map[i].el.getBoundingClientRect().top <= 120) cur = map[i];
+      }
+      links.forEach(function (l) { l.classList.remove('active'); });
+      if (cur) cur.a.classList.add('active');
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  })();
+
+  // Scenario filter for the data table.
+  (function () {
+    var chips = document.querySelectorAll('.chip[data-filter]');
+    var body = document.getElementById('matrix');
+    if (!chips.length || !body) return;
+    chips.forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        var want = chip.getAttribute('data-filter');
+        chips.forEach(function (c) { c.setAttribute('aria-pressed', String(c === chip)); });
+        [].slice.call(body.rows).forEach(function (row) {
+          var scen = row.getAttribute('data-scen');
+          row.style.display = (want === 'all' || scen === want) ? '' : 'none';
+        });
+      });
+    });
+  })();
 </script>
 </body>
 </html>

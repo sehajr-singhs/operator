@@ -1,0 +1,606 @@
+================================================================================
+ENFORCING SAFETY ON AGING SYSTEMS: SUB-MANIFOLD NEURAL-OPERATOR CONTROL
+UNDER NONLINEAR DEGRADATION
+Draft manuscript: abstract, methods, results
+================================================================================
+
+Sehaj Singh, independent researcher
+Research portal: https://sehajr-singhs.github.io/website/
+Code and data:   this repository (run_all_experiments.py reproduces everything)
+
+Status of this document
+-----------------------
+This is a working draft, not a finished paper. The numbers quoted are the ones
+this repository actually produced (benchmark.py, 330 training iterations with
+on-policy aggregation, a fifteen-seed Monte Carlo sweep per scenario, evaluated
+on the multi-rate 200 Hz / 10 Hz plant with hardware feedback artifacts); they
+are reported as measured, including the control-energy cost where the operator
+spends more than LQR. Nothing here is aspirational. Claims a reviewer could not
+reproduce from the code have been removed rather than softened.
+
+
+--------------------------------------------------------------------------------
+ABSTRACT
+--------------------------------------------------------------------------------
+Autonomous electromechanical systems face a standing tension between adaptation
+and provable safety. Classical optimal control (PID, LQR) gives behaviour that
+is analysable and boundable at a fixed design point but carries no guarantee once
+the plant drifts from it, and real machines drift: winding temperature rises,
+structural wear accumulates, and torque-transfer efficiency decays nonlinearly
+with both, so a regulator synthesised cold and unworn loses authority exactly
+when it is needed. Learned controllers adapt across the high-dimensional state
+but are normally deployed without a stability certificate. This paper studies one
+architecture that keeps a learned controller inside a per-step control-Lyapunov
+certificate, on a 100-state single-input plant with temperature- and
+wear-dependent efficiency eta(x) = exp(-k_T (T-T_amb)_+ - k_W W).
+
+The controller composes three learned stages with a classical safety layer.
+(i) A manifold projection lifts the heterogeneous raw state -- radians, degrees
+Celsius, dimensionless wear, latent modes -- onto an organised 128-dimensional
+coordinate space. (ii) A graph neural operator performs kernel-integral message
+passing across those coordinates, a discretisation-aware map rather than a free
+dense matrix, and proposes the scalar command. (iii) A partially-input-convex
+Lyapunov network supplies the certificate, convex in the 98 regulated
+coordinates and reshaped by the 2 monotone thermal/wear coordinates through a
+non-negative rank-1 softplus gating path. A closed-form min-norm projection
+repairs the proposed command onto the Lyapunov decay half-space; because the
+regulated dynamics are exactly affine in the scalar input, the projection is
+analytic, differentiable, and solver-free.
+
+Evaluated over a 15-seed Monte Carlo sweep on a multi-rate plant (200 Hz
+mechanical, 10 Hz thermal/wear) with actuator saturation, transport delay, an ADC
+dead-band, and split sensor noise, the certified controller matches or beats a
+tuned LQR on tracking in every regime while cutting mechanical overshoot by more
+than an order of magnitude. Its RMSE is within 2.7 percent of LQR in the clean
+nominal regime, 2.1 percent below LQR under thermal/wear degradation, and 7.7
+percent above LQR under stochastic disturbance, with peak overshoot held near zero
+throughout (<= 0.026 rad, versus 0.05 to 0.18 rad for LQR under load). Control
+effort is lower than LQR in the nominal and stochastic regimes (22.0 versus 25.3,
+and 32.4 versus 56.7, in integral-u-squared units) and higher under thermal/wear
+(113 versus 99), the one control-energy cost we do not hide. The applied command
+satisfies the per-step decay certificate on 96.9 to 100 percent of steps by the
+reduced condition and 94.7 to 100 percent by a full 100-state audit, with zero
+divergences across all 45 episodes. Reaching this required closing a
+train-versus-deploy gap: the raw policy initially over-actuated in the nominal
+regime, which on-policy aggregation (training the operator on its own closed-loop
+trajectories) resolved, bringing the nominal projection-intervention rate to zero.
+The contribution is a learned controller competitive with the optimal linear
+design on tracking, far gentler on the actuator, and certified across the
+degradation that invalidates the linear guarantee.
+
+
+--------------------------------------------------------------------------------
+1.  INTRODUCTION
+--------------------------------------------------------------------------------
+
+1.1  The adaptation-safety tension.
+Control of an aging actuator forces a choice between two failure modes. A fixed
+classical law (PID, or an LQR gain synthesised at a nominal operating point) has
+behaviour one can analyse and bound at that point, but it carries no guarantee
+once the plant leaves it. In the plant studied here, torque-transfer efficiency
+decays as eta(x) = exp(-k_T (T-T_amb)_+ - k_W W), so a gain computed at eta = 1
+under-actuates several-fold once the machine is hot and worn: the guarantee that
+made it trustworthy was a guarantee about a plant that no longer exists. A learned
+controller can in principle adapt across the full high-dimensional state, but it
+is normally deployed as a black box with no certificate that the closed loop is
+stable, and no way to observe it drift toward a boundary until it crosses one.
+
+1.2  What this paper does, and does not, claim.
+We study one architecture that keeps a learned controller inside a per-step
+control-Lyapunov certificate: a learned policy proposes a command, and a
+closed-form projection repairs it, when needed, onto a decreasing-energy
+half-space, so the applied command provably decreases a certified Lyapunov
+function at each step. The scope is deliberately narrow and stated up front. This
+is one single-input simulated plant. Its wear law is a modelling choice, not
+measured hardware. The certificate is a guarantee about a 98-coordinate regulated
+subsystem, with the two monotone aging coordinates handled separately and audited
+rather than certified (Section 3). We do not claim a resolution of the general
+adaptation-safety problem. On this plant the learned controller is competitive
+with a well-tuned LQR on tracking (within a few percent in every regime, and
+marginally ahead under thermal/wear) at a fraction of the mechanical overshoot;
+its measured cost is higher control energy in the degraded regime (Section 7). The
+contribution is a construction under which a learned, adapting controller carries
+a sound stability certificate that survives the degradation which invalidates the
+fixed linear design, together with an honest account of what it costs.
+
+1.3  Relation to prior work in this line.
+This study is the third rung of one programme on certified neural control, and the
+first in which the plant itself degrades. The first rung, the certified-neural-
+Lyapunov framework [R1], applies CROWN together with a hand-rolled input-space
+branch-and-bound to the Lyapunov conditions of Cui and Zhang's L-CSS 2022 neural
+controller on a lossy Kron-reduced NE39 power-grid swing model, certifying over a
+region rather than over samples. Its governing result is methodological and is
+assumed here rather than repeated: on that model, 99.98 percent sampled
+satisfaction of the decrease condition still admits genuine counterexamples that a
+verifier locates and 200,000 random samples do not. That is why no claim in this
+paper rests on sampled satisfaction alone, and why the per-step condition is
+checked at every applied command rather than estimated over a trajectory ensemble.
+The second rung [R2] applies certified training (CT-BaB) to neural Lyapunov
+functions on the same lossy NE39 model, obtaining a larger certified region than
+CEGIS on the same warm-started network by training against the verification bound
+itself.
+
+Both of those certify a plant whose parameters stand still. The network topology,
+the damping coefficients, and the transfer admittances of a swing model are fixed,
+and the open problem there is the size of the region a bound can prove. The present
+work moves the other variable. Torque-transfer efficiency here decays nonlinearly
+with temperature and accumulated wear, so the plant the certificate was written for
+ceases to exist during operation, and the controller is additionally required to run
+through the sampled-data feedback path a bench would impose: a multi-rate clock,
+transport delay, ADC dead-bands, actuator saturation, and sensor drift (Section 6).
+The structural consequence is specific to degradation and has no analogue in the
+fixed-parameter grid problem. Wear satisfies dW/dt >= 0 along every trajectory, so
+no Lyapunov function positive-definite in wear can decrease at all, and the
+certificate must be restricted to the regulated sub-manifold with the monotone
+coordinates admitted only as parameters (Section 3). Reading the three together, the
+first rung establishes that certification must be regional rather than sampled, the
+second grows the region that can be certified, and this one asks what remains of a
+certificate when the system underneath it ages.
+
+
+--------------------------------------------------------------------------------
+2.  SYSTEM PARADIGM: THREE COMPOSED STAGES
+--------------------------------------------------------------------------------
+The controller is three learned stages and one classical safety layer. The
+vocabulary introduced here is used consistently throughout.
+
+2.1  Manifold projection (R^100 -> R^128).
+The raw state is heterogeneous: an angle in radians, a temperature in degrees
+Celsius, a dimensionless wear factor, and 96 latent cross-coupling modes. The
+projection whitens these by physical scale and lifts the four physical channels
+through a random-Fourier feature map (several length scales, not one), then
+normalises onto a well-conditioned 128-dimensional coordinate shell. This is what
+lets the downstream operator act on a smooth, structured space rather than on raw
+signals at incommensurate units.
+
+2.2  Continuous graph operator (R^128 -> R).
+The 128 embedding coordinates are treated as nodes of a graph, and the command is
+computed by kernel-integral message passing: each node aggregates a learned
+kernel of its coordinate against every other node's, a discretisation-aware
+approximation of a continuous integral operator rather than a free dense matrix.
+The operator proposes the scalar control effort and is expressive across the
+cross-axis nonlinear couplings a flat linear map cannot represent.
+
+2.3  Parameterized sub-manifold Lyapunov envelope (R^98 x R^2 -> R_+).
+The certificate is the mathematical core. The state splits into a regulated part
+z in R^98 (position, velocity, latent modes), whose origin is an equilibrium, and
+a monotone scheduling part (T, W) in R^2 that only ever drifts one way. The
+Lyapunov function is convex in z and depends on (T, W) only as parameters,
+entering through a non-negative rank-1 softplus gating path that reshapes the
+energy bowl as the machine ages. Excluding (T, W) from the convex argument is
+forced, not stylistic: wear satisfies dW/dt >= 0 along every trajectory, so any
+function positive-definite in W cannot decrease, and no training run repairs that
+(Section 3). Separating the fast regulated coordinates from the slow monotone
+ones is thus both the stability argument and, at deployment, the multi-rate
+structure of the loop (Section 6).
+
+
+--------------------------------------------------------------------------------
+3.  THE SUB-MANIFOLD LYAPUNOV RESTRICTION
+--------------------------------------------------------------------------------
+
+3.1  Setup and the obstruction.
+Let the state be x = (x_reg, x_mono) in R^100, with the regulated coordinates
+    x_reg = (theta, omega, l_1, ..., l_96) in R^98      (position, velocity, latent)
+and the monotone/scheduling coordinates
+    x_mono = (T, W) in R^2                                (temperature, wear).
+The plant is
+    x_reg_dot = f_z(x, u),    x_mono_dot = ( T_dot, W_dot ),
+with the wear law
+    W_dot = c_W * sqrt(omega^2 + e) * max(T, 0) >= 0,    c_W > 0.               (1)
+
+Claim (obstruction). No continuously differentiable V : R^100 -> R that is
+positive definite about the origin can be a Lyapunov function for the full state
+along all trajectories.
+
+Proof. Suppose V(x) is positive definite and V_dot(x) <= 0 for all x along the
+flow. Positive definiteness forces dependence on W with, in particular, a
+direction of strict increase in W at generic points; but by (1) W is
+non-decreasing along every trajectory and strictly increasing whenever the
+machine is warm and moving (omega != 0, T > 0). Take any such point. Then the
+partial contribution (dV/dW) W_dot is of fixed sign determined by dV/dW, and for
+a bowl that is positive definite in W near the origin dV/dW > 0 on the relevant
+side, giving (dV/dW) W_dot > 0. There is no restoring dynamics in W to offset it
+-- W has no stabilising feedback path and no equilibrium other than the boundary
+omega = 0. Hence V_dot > 0 on a set of positive measure along the flow,
+contradicting V_dot <= 0. QED.
+
+The obstruction is structural: it is a property of the wear law, not of the
+controller or of the choice of V. Any honest stability statement must therefore
+exclude W (and, for the same monotone-drift reason, treat T) as a certified
+coordinate.
+
+3.2  The restriction.
+Fix the certificate to depend on x_reg convexly and on x_mono only as a
+parameter:
+    V = V(x_reg ; x_mono),   V(0 ; x_mono) = 0,   V(x_reg ; x_mono) >= eps ||x_reg||^2.
+Define the *reduced* decay condition, holding x_mono frozen:
+    D_red(x, u) := grad_{x_reg} V . f_z(x, u) + alpha V   <=   0.               (2)
+This is the quantity the projection enforces and the training penalises.
+
+3.3  What (2) omits, and its exact size.
+The true rate of V along the closed loop is, by the chain rule,
+    V_dot = grad_{x_reg} V . f_z(x, u)  +  grad_{x_mono} V . x_mono_dot,
+so the honest full-state decay condition is
+    D_full(x, u) := V_dot + alpha V
+                  = D_red(x, u) + grad_{x_mono} V . ( T_dot, W_dot ).           (3)
+The omitted term is the *context drift* grad_{x_mono} V . x_mono_dot. It is not
+assumed negligible: it is computed. grad_{x_mono} V is obtained by
+differentiating the same network with x_mono as the argument, x_mono_dot is read
+from the plant, and D_full is logged at every deployment step. Empirically the
+context-drift term is small and slowly varying (temperature relaxes toward
+ambient on a slow time constant; wear moves at rate c_W ~ 1e-5), so D_full <= 0
+holds on 95-100% of steps wherever D_red <= 0 does. The certificate is thus a
+guarantee on the 98-state reduced subsystem with a *quantified*, reported
+residual on the excluded 2 coordinates, rather than an unquantified hope.
+
+3.4  Wear-dependent bowl (partial input convexity).
+To let the energy bowl deform as the machine degrades while preserving convexity
+in x_reg, x_mono enters only through non-negative gates. With hidden width h and
+softplus sigma, layer k computes
+    z_1     = sigma( U_0 x_reg + b_0(c) ),
+    z_{k+1} = sigma( W_k^eff(c) z_k + U_k x_reg + b_k(c) ),   W_k^eff(c) >= 0,
+where c = phi(x_mono) is an unconstrained context feature and the effective
+weight is a rank-1 context modulation of a shared non-negative kernel,
+    W_k^eff(c) = W_k^+ ∘ ( r_k(c) q_k(c)^T ),   W_k^+ >= 0,  r_k, q_k = softplus(.) >= 0.
+Applying it needs no per-sample matmul, since
+    ( W ∘ (r q^T) ) z = r ∘ ( W ( q ∘ z ) ).
+Convexity in x_reg is preserved because (a) affine maps of x_reg are convex,
+(b) W_k^eff >= 0 elementwise so non-negative combinations of convex functions
+stay convex, (c) softplus is convex and non-decreasing so composition preserves
+convexity, and (d) every x_mono-dependent quantity is, for fixed x_mono, a
+constant or a non-negative gain and therefore cannot break convexity in x_reg.
+Positive definiteness and V(0;c)=0 are then imposed structurally,
+    V(x_reg ; c) = relu( g(x_reg;c) - g(0;c) ) + eps ||x_reg||^2,
+holding for every parameter value, so no optimisation step can violate them.
+
+
+--------------------------------------------------------------------------------
+4.  EXACT ZERO-RESIDUAL OF THE ANCHORED POLICY AT THE ORIGIN
+--------------------------------------------------------------------------------
+
+4.1  Statement.
+Let N_theta : R^100 -> R be the raw operator network and define the anchored
+policy
+    u(x) = clamp( N_theta(x) - N_theta(x_eq(x)),  -u_max, u_max ),              (4)
+where x_eq(x) zeros the regulated coordinates and preserves the context,
+    x_eq(x) = (0, 0, T, W, 0, ..., 0).
+Then for every context (T, W) and every parameter vector theta,
+    x_reg = 0   =>   u(x) = 0,   exactly.
+
+Proof. If x_reg = 0 then x = (0,0,T,W,0,...,0) = x_eq(x) by definition of x_eq.
+Hence N_theta(x) - N_theta(x_eq(x)) = N_theta(x) - N_theta(x) = 0, and
+clamp(0; -u_max, u_max) = 0. The equality is algebraic -- a subtraction of a
+quantity from itself -- so it holds independently of theta, of the training
+state, and of numerical optimisation. QED.
+
+4.2  Why it is necessary, not cosmetic.
+The regulated origin x_reg = 0 is an equilibrium of the plant only if the applied
+torque vanishes there: with u = 0 and x_reg = 0 one has theta_dot = omega = 0 and
+omega_dot proportional to -stiffness*sin(theta) - ... = 0. A policy with a
+residual bias u(x_eq) = b != 0 shifts the force balance, and the closed loop
+settles instead at the theta* solving stiffness*sin(theta*) = eta(x) b, an offset
+that no amount of tracking-loss training removes because it is the fixed point
+the biased policy actually induces. Empirically, before anchoring, the operator
+exhibited excellent transient overshoot but never entered the settling band in
+any scenario; (4) removes the bias by construction and restores settling. It is
+the policy-side analogue of the V(0;c)=0 anchoring used for the certificate.
+
+4.3  Interaction with the projection.
+The safety projection is itself origin-preserving: at x_reg = 0 the certificate
+gives grad V = 0 (the eps||x_reg||^2 floor has zero gradient at 0 and the relu
+term is flat there), so the constraint coefficients a, b vanish, the projection
+returns its input unaltered, and u_safe(x_eq) = u(x_eq) = 0. The equilibrium is
+therefore preserved by the composed controller, not only by the raw policy.
+
+
+--------------------------------------------------------------------------------
+5.  NORM-SCALED GRADIENT REGULARISATION AGAINST CERTIFICATE COLLAPSE
+--------------------------------------------------------------------------------
+
+5.1  The degeneracy.
+Train the certificate with the naive decay penalty
+    L_naive = E[ relu( grad_{x_reg} V . f_z(x,u) + alpha V ) ].                 (5)
+Both terms of the argument are positively homogeneous of degree one in the scale
+of V: replacing V by lambda V (lambda > 0) scales grad V . f and alpha V each by
+lambda. Consequently, for any state where the argument is positive, the penalty
+is reduced simply by shrinking V, at rate lambda, without changing the *policy*
+at all. The global minimiser of (5) with respect to V drives ||V|| -> 0.
+
+5.2  Why the structural floor does not save it.
+The construction guarantees V >= eps ||x_reg||^2 > 0, so V cannot reach zero.
+But it can collapse ONTO the floor, V(x_reg;c) -> eps ||x_reg||^2. That limit is
+a valid positive-definite function and drives (5) down, yet it is a useless
+certificate: its gradient is grad V = 2 eps x_reg, which points radially in
+state space. The single actuator enters the regulated dynamics only through the
+velocity channel, g_z(x) = (eta(x)/J) e_omega, so the control authority on V is
+    a = grad V . g_z = (2 eps / J) eta(x) omega,
+which is O(eps) and vanishes on the entire hyperplane omega = 0. Measured, a
+fell to ~1e-5. The projection divides the required correction by a^2 + reg, so a
+near-zero a produces an unbounded, actuator-saturating repair -- the safety layer
+destabilises the plant it is meant to protect. In the benchmark this manifested
+as a 142%-worse RMSE under thermal/wear stress before the fix.
+
+5.3  The fix: scale invariance by normalisation.
+Replace (5) by the norm-scaled penalty
+    L_scaled = E[ relu( grad_{x_reg} V . f_z + alpha V ) / ( sg(V) + delta ) ],  (6)
+where sg(.) is stop-gradient and delta > 0 a small floor. Under V -> lambda V the
+numerator scales by lambda and the denominator scales by lambda (the stop-
+gradient carries the same magnitude), so L_scaled is invariant to the scale of V
+to first order. The gradient pathway that rewarded shrinking V is removed: the
+only way to reduce (6) is to make the *sign* of the decay condition favourable,
+i.e. to improve the control or reshape the bowl, not to rescale it. A companion
+non-decayed shaping term pins V near the plant's physical storage function so the
+bowl retains a gradient with real control authority. With (6) the measured
+control authority recovered to a ~ 1e-2 and the projection returned to bounded,
+stabilising corrections; the thermal/wear RMSE gap closed from +142% to within
+2% of LQR.
+
+5.4  Remark (relation to normalised advantage / homogeneous losses).
+(6) is the control-certificate analogue of normalising a homogeneous objective
+by its own magnitude to remove a trivial scaling direction, familiar from
+scale-invariant losses elsewhere in deep learning. Here the removed direction is
+not merely a nuisance for optimisation -- it corresponds to a physically
+catastrophic certificate, so the normalisation is a correctness fix, not only a
+conditioning one.
+
+
+--------------------------------------------------------------------------------
+6.  MULTI-DOMAIN PERCEPTION AND SIM-TO-REAL VERIFICATION
+--------------------------------------------------------------------------------
+
+6.1  The multi-rate sampling clock.
+Mechanical states of an actuator move on a far faster time constant than its
+thermal and wear states, and a faithful loop samples them separately. The
+deployment loop here is two-rate. The fast loop runs at f_fast = 200 Hz
+(dt_fast = 5 ms) and governs the regulated coordinates z (tracking, velocity, and
+the 96 latent mechanical modes); the graph operator and the safety projection
+execute on every fast tick. The slow loop runs at f_slow = 10 Hz
+(dt_slow = 100 ms) and governs the monotone context (T, W). Over a slow interval
+the context is zero-order held: the fast subsystem is integrated with (T, W)
+frozen, their increments are accumulated, and the update is committed on the slow
+boundary, with
+
+    n_slow = dt_slow / dt_fast = 20  fast ticks per slow tick.
+
+Freezing (T, W) for 5 ms is accurate because they move by O(1e-4) over one tick,
+far below the fast channel's own integration error; the split is a modelling
+faithfulness statement, not an approximation with a measurable cost.
+
+6.2  Rank-1 gating on the slow boundary.
+The Lyapunov envelope's context path enters only through the non-negative rank-1
+softplus gates, W_k^eff(c) = W_k^+ ∘ ( r_k(c) q_k(c)^T ) with c = phi(T, W).
+Because (T, W) is constant between slow boundaries, W_k^eff is constant there too:
+the certified energy bowl is reshaped strictly on the 10 Hz thermal/wear boundary,
+while the operator regulates the fast mechanical states at 200 Hz against a bowl
+that is fixed within each slow interval. The rank-1 gating is therefore the
+mechanism that isolates high-frequency mechanical regulation from low-frequency
+degradation: fast control acts against a slowly-scheduled certificate, mirroring
+the physical time-scale separation the plant embodies. In the implementation the
+gating evaluation is cached on the context value and recomputed only when (T, W)
+changes, i.e. once per slow tick.
+
+6.3  Hardware feedback artifacts.
+Evaluation replaces idealised state access with a sampled-data feedback path:
+  - Actuator saturation: hard torque limits u in [-12, +12] N m on every
+    controller and on both the raw and projected operator commands.
+  - Anti-windup: the PID integrator uses conditional integration (frozen when
+    saturated and driving further into the rail) plus full back-calculation when
+    saturated while recovering.
+  - Transport delay: a two-tick (10 ms) buffered measurement delay.
+  - ADC dead-band: sub-LSB mechanical readings (|pos| < 2e-3 rad,
+    |vel| < 4e-3 rad/s) are zeroed.
+  - Split sensor noise: high-frequency Gaussian noise on the fast mechanical
+    channels and a slow random-walk drift bias on the temperature channel,
+    active in the stochastic regime.
+
+6.4  Vectorized evaluation.
+The 15-seed sweep per scenario is run as a single width-15 batched rollout: the
+operator's projection and audit and the plant dynamics all act on a leading batch
+axis, so 15 lanes cost about the same wall time as one (measured 16 ms per batched
+tick at width 15 versus 11.5 ms at width 1) while remaining numerically
+independent per seed. This is a runtime device only and changes no result.
+
+6.5  Practical stability: ultimate boundedness under the relaxed condition.
+Sensor quantization and noise make exact asymptotic convergence to z = 0
+unachievable in a sampled-data loop, so the projection enforces, and certifies
+against, a relaxed decay condition
+    D(z) := grad_z V . f_z + alpha V  <=  epsilon,     epsilon = 1e-4,
+rather than D <= 0. This is the standard practical-stability target and it has an
+exact ultimate-boundedness guarantee.
+
+Proposition (ultimate boundedness). Fix the context c over a slow interval. Since
+dV/dt = grad_z V . f_z with c held, the condition D <= epsilon is exactly
+dV/dt <= -alpha V + epsilon. By the comparison lemma,
+    V(z(t); c)  <=  e^{-alpha t} V(z(0); c) + (epsilon / alpha)(1 - e^{-alpha t}),
+so limsup_t V <= epsilon/alpha. The sublevel set Omega = { z : V(z;c) <= epsilon/
+alpha } is forward invariant and attracting: any trajectory on which the condition
+holds is trapped in Omega. Using the structural floor V(z;c) >= eps_0 ||z||^2 with
+eps_0 = 1e-3 (Section 3), Omega lies inside the ball
+    ||z||  <=  sqrt( epsilon / (alpha * eps_0) )  =  sqrt( 1e-4 / (0.5 * 1e-3) )  ~  0.45.
+With epsilon = 1e-4, alpha = 0.5 the guaranteed ultimate bound is V <= 2e-4; the
+0.45 radius is the conservative worst case implied by the quadratic floor, and the
+measured trajectories settle far inside it (figure Panel B).
+
+Scope of the guarantee, stated honestly. The proposition holds along any
+trajectory on which the relaxed condition is actually enforced at every step. The
+projection enforces it wherever it has control authority (grad_z V . g_z != 0) and
+the actuator is unsaturated; the reduced certificate is met on 96.9 to 100% of
+steps (Section 7), so ultimate boundedness is conditional on that enforcement and
+is not a theorem over all reachable states. The 0 of 45 divergence outcome is the
+empirical robustness observation; it is consistent with the proposition but not a
+direct corollary, precisely because the condition is not enforced on 100% of steps
+in the noisy regime. The bound is on the reduced subsystem z; the monotone (T, W)
+drift is handled by the separate context-drift audit.
+
+Every certification percentage in Section 7 is measured against this relaxed
+threshold. The relaxation also carried a cost: by not suppressing sub-epsilon
+violations it initially let a poorly conditioned nominal policy over-actuate, the
+train-versus-deploy interaction resolved by on-policy aggregation in Section 6.6.
+
+6.6  Closing the train-versus-deploy gap by on-policy aggregation.
+The relaxation of Section 6.5 exposed a train-versus-deploy gap. With the
+projection no longer suppressing sub-epsilon violations, an earlier version of the
+raw policy over-actuated in the nominal regime, whose closed-loop trajectories
+visit states the offline training pool under-represents. The fix is to train the
+operator on its own deployment states. Every 10 training iterations the current
+controller is rolled out in closed loop (deployment mode: graph-operator command
+plus projection) on the multi-rate plant for one simulated second from
+mixed-scenario initial conditions, and the visited states are aggregated into a
+buffer that supplies half of every subsequent training batch. This is the
+DAgger-style device of computing the tracking and feasibility losses on the states
+the policy actually drives toward, not only on the offline pool. Its effect is
+direct: the raw nominal command becomes natively feasible, the nominal
+projection-intervention rate falls to zero, nominal control effort drops from an
+over-actuating 182 (an ablation without aggregation) to 22, and nominal RMSE falls
+from +171% relative to LQR to +2.7%, with no loss of the overshoot or
+certification behaviour in the degraded regime. The aggregation is a training-time
+device only; the deployed controller is unchanged.
+
+
+--------------------------------------------------------------------------------
+7.  MEASURED RESULTS (330 iterations, 15 seeds, 10 s episodes, 200 Hz / 10 Hz)
+--------------------------------------------------------------------------------
+All figures are mean +/- 1 standard deviation over 15 seeds (results_summary.csv,
+pareto_frontier_data.csv; figure nature_figure_1.pdf). "Cert" is the fraction of
+steps whose applied command satisfies the relaxed decay condition of Section 6.5;
+"full" is the same under the full 100-state audit including context drift.
+
+Tracking RMSE (rad), operator versus the better classical baseline (LQR):
+  A (nominal):      op 0.1198 +/- 0.0067   vs LQR 0.1166 +/- 0.0066   (+2.7%)
+  B (thermal/wear): op 0.1496 +/- 0.0079   vs LQR 0.1527 +/- 0.0085   (-2.1%)
+  C (stochastic):   op 0.1397 +/- 0.0079   vs LQR 0.1297 +/- 0.0076   (+7.7%)
+
+Peak overshoot (rad):
+  A:  op 0.0013 +/- 0.0035    LQR 0.0007 +/- 0.0005    PID 0.2613 +/- 0.0147
+  B:  op 0.0258 +/- 0.0312    LQR 0.1842 +/- 0.0134    PID 0.4627 +/- 0.0263
+  C:  op 0.0099 +/- 0.0052    LQR 0.0524 +/- 0.0066    PID 0.3587 +/- 0.0198
+
+Control effort (integral of u^2 dt):
+  A:  op  22.01 +/-  1.59    LQR 25.29 +/- 1.77    PID 27.40 +/- 2.82
+  B:  op 112.86 +/- 10.56    LQR 99.18 +/- 8.36    PID 68.11 +/- 7.54
+  C:  op  32.44 +/-  4.93    LQR 56.68 +/- 3.83    PID 62.48 +/- 4.05
+
+Certificate and robustness (operator):
+  A:  cert 100.0%   full 100.0%   projection rate 0.0%   diverged 0/15
+  B:  cert  99.9%   full  98.5%   projection rate 3.4%   diverged 0/15
+  C:  cert  96.9%   full  94.7%   projection rate 7.0%   diverged 0/15
+  Across all three scenarios: 45/45 episodes finished without boundary divergence.
+
+Interpretation, stated plainly.
+- Tracking is competitive with LQR in every regime: within 2.7% in the clean
+  nominal case, 2.1% ahead under thermal/wear stress, and 7.7% behind under
+  stochastic disturbance, all within a few times the seed spread. This is a change
+  from an earlier version of the policy, which trailed badly in the nominal regime;
+  on-policy aggregation (Section 6.6) closed that gap.
+- Overshoot is cut by more than an order of magnitude versus LQR under load
+  (0.026 versus 0.184 rad in B, 0.010 versus 0.052 in C) and is negligible in the
+  nominal regime. Control effort is lower than LQR in the nominal and stochastic
+  regimes (22 versus 25, 32 versus 57) and higher under thermal/wear (113 versus
+  99). That higher degraded-regime effort is the one cost we state without
+  softening: the operator holds a hot, worn plant on a tighter, lower-overshoot
+  trajectory and pays for it in energy.
+- The certificate holds on 96.9% to 100% of steps (reduced) and 94.7% to 100%
+  (full 100-state audit); the nominal regime is fully certified with the projection
+  never firing, and no episode diverged in any regime. The certified energy V(x_t)
+  decays and stays bounded across all three (figure Panel B).
+
+
+--------------------------------------------------------------------------------
+8.  LIMITATIONS
+--------------------------------------------------------------------------------
+- Degraded-regime control energy. The operator matches or beats LQR on tracking
+  with far lower overshoot, but under thermal/wear stress it spends more control
+  energy than LQR (effort 113 versus 99). Low overshoot on a hot, worn plant is
+  bought partly with energy; this trade is regime-dependent and is not free.
+- Certification is high but not complete, and its threshold is relaxed. The
+  applied command is certified on 96.9% to 100% of steps against the practical-
+  stability threshold of Section 6.5. The stochastic regime, where the state
+  estimate is noise-corrupted, is the lowest (96.9% reduced, 94.7% full). The
+  nominal regime is fully certified with the projection never intervening, but that
+  is an empirical outcome of on-policy conditioning, not a proof that the raw
+  policy is feasible on all reachable states.
+- Scope of the guarantee. The certificate is a guarantee on the 98-state regulated
+  subsystem. The two monotone coordinates are handled by a measured (not
+  proven-zero) context-drift audit, empirical over the tested trajectories rather
+  than a theorem over all reachable states.
+- Noise-corrupted certification. In the stochastic regime the certificate is
+  evaluated at the noisy measured state for the commanded torque, so scenario C's
+  percentages describe the certificate arithmetic, not a physical guarantee.
+- Terminal cost. The learned terminal cost used in training is a one-step
+  temporal-difference estimate with a Polyak target, not a verified value
+  function; its benefit is empirical.
+- Modelling scope. This is a single-input simulated plant, and its wear law is a
+  modelling choice with no hardware grounding. The results support a construction
+  and a trade-off, not a claim about physical machines or about control in general.
+
+
+--------------------------------------------------------------------------------
+9.  SIM-TO-REAL SCOPE
+--------------------------------------------------------------------------------
+The evaluation deliberately models non-idealized hardware in the sensing and
+actuation path -- ADC dead-bands, sub-LSB quantization, a two-tick transport
+delay, actuator saturation with anti-windup, and a slow random-walk thermal-sensor
+drift -- and the controller stays certified and non-divergent under all of them.
+It remains, however, a high-fidelity numerical study: the plant, including its wear
+law, is simulated, not measured. The results support a construction and a
+control-energy trade-off, not a claim about a specific physical machine. Physical
+verification on a motor test bench, with real sensing, real power electronics, and
+a measured degradation trajectory, is the necessary next step before any
+industrial-deployment claim, and nothing here should be read as a substitute for
+it.
+
+9.1  Quantifying the modeled non-idealities.
+The feedback imperfections are explicit and bounded, not incidental. The plant is
+integrated by RK4 at the fast period dt = 5 ms (200 Hz); the fast subsystem is
+advanced with the slow context (T, W) frozen, whose per-tick change is O(1e-4),
+far below RK4's own global error of order dt^4 ~ 6e-10, so the integrator is not
+the limiting approximation. The dominant modeled feedback error is the two-tick
+transport delay, tau_delay = 10 ms. (Distinct from the PID derivative filter's time
+constant tau_f = 50 ms in controllers.py; the two are separate quantities and are
+kept separately named.) For a dynamical mode at angular frequency omega the delay
+contributes a bounded phase lag omega * tau_delay: at the plant's mechanical natural
+frequency omega_n = sqrt(k/J) = 1.58 rad/s this is 0.016 rad (about 0.9 degrees),
+and at the fastest latent mode (omega ~ 3 rad/s) about 0.03 rad, so the controller
+acts on a state estimate lagged by at most ~0.03 rad of phase across the modeled
+bandwidth. The ADC dead-band bounds the mechanical state-estimate error by its own
+width, |theta - theta_hat| <= 2e-3 rad and |omega - omega_hat| <= 4e-3 rad/s.
+These are the quantities a reviewer would ask for, and they are what the controller
+is certified and non-divergent under. They characterize the imperfections we
+modeled; they do not measure the residual gap to real hardware, which is unmeasured
+and is exactly what a physical test bench would close.
+
+
+--------------------------------------------------------------------------------
+CODE AND DATA AVAILABILITY
+--------------------------------------------------------------------------------
+Every artifact cited above is regenerated from an empty checkpoint by a single
+command, `python run_all_experiments.py`: the trained operator (operator_ckpt.pt),
+the per-episode and summary tables (results_episodes.csv, results_summary.csv,
+pareto_frontier_data.csv), and the figure (nature_figure_1.pdf / .png). The
+pipeline trains for 330 iterations with on-policy aggregation, runs the 15-seed
+vectorized evaluation, and rebuilds the figure, auto-resuming past the intermittent
+native OpenMP abort of the development machine's conda stack so that the single
+command completes unsupervised. Evaluation is deterministic: repeating the
+scenario-A sweep reproduces the reported RMSE of 0.119793174511929 bit-for-bit and
+matches the committed summary table to full double precision. NOC_ITERS and
+NOC_SEEDS shrink the run for a smoke test.
+
+
+--------------------------------------------------------------------------------
+RELATED WORK BY THE AUTHOR
+--------------------------------------------------------------------------------
+[R1] Certified neural Lyapunov functions: CROWN plus input-space branch-and-bound
+     certification of the Lyapunov conditions of Cui and Zhang (L-CSS 2022) on a
+     lossy Kron-reduced NE39 swing model, certified over a region rather than over
+     samples, with a dReal SMT cross-check and a JacobianOP soundness audit.
+     https://github.com/sehajr-singhs/certified-neural-lyapunov
+     Results site: https://sehajr-singhs.github.io/certified-neural-lyapunov/
+
+[R2] Certified training for neural Lyapunov functions: CT-BaB on the same lossy
+     NE39 swing model, reaching a larger certified region than CEGIS on the same
+     warm-started network, and constructed to scale.
+     https://github.com/sehajr-singhs/certified-training-lyapunov
+
+Author portal: https://sehajr-singhs.github.io/website/
+================================================================================

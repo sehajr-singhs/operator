@@ -56,8 +56,13 @@ def _init_states(sc, rngs):
     return x
 
 
-def _lane_metrics(pos_hist, u_hist, x_final, dt, pos0, cert, certf, proj, T, is_op):
-    """Reduce one lane's recorded trajectory to the standard metric dict."""
+def _lane_metrics(pos_hist, u_hist, x_final, dt, pos0, cert, certf, proj, T, is_op,
+                  jumps=None):
+    """Reduce one lane's recorded trajectory to the standard metric dict.
+
+    `jumps` is this lane's sequence of certificate boundary jumps Delta_k (see
+    run_batched), or None for controllers that carry no certificate.
+    """
     pos = pos_hist
     finite = bool(np.isfinite(pos).all())
     if not finite:
@@ -80,6 +85,24 @@ def _lane_metrics(pos_hist, u_hist, x_final, dt, pos0, cert, certf, proj, T, is_
     potential = 2.5 * (1.0 - np.cos(x_final[IDX_POS]))
     latent = 0.5 * float(np.dot(x_final[IDX_LAT0:], x_final[IDX_LAT0:]))
 
+    # Certificate boundary jump statistics. For the chained comparison bound the
+    # quantity that matters is the supremum of the POSITIVE part: a negative jump
+    # (the reshaped bowl reads lower at the same z) only helps, while a positive
+    # one is what an episode-level bound must pay for. Both are reported, along
+    # with the mean magnitude, so the paper can quote a candidate Delta_bar
+    # instead of a continuous surrogate for it.
+    if jumps is None or len(jumps) == 0:
+        jump_mean_abs = jump_max_pos = jump_mean = float("nan")
+    else:
+        j = np.asarray(jumps, dtype=float)
+        j = j[np.isfinite(j)]
+        if j.size == 0:
+            jump_mean_abs = jump_max_pos = jump_mean = float("nan")
+        else:
+            jump_mean_abs = float(np.mean(np.abs(j)))
+            jump_max_pos = float(np.max(np.maximum(j, 0.0)))
+            jump_mean = float(np.mean(j))
+
     return {
         "rmse": rmse,
         "settle": settle,
@@ -92,6 +115,9 @@ def _lane_metrics(pos_hist, u_hist, x_final, dt, pos0, cert, certf, proj, T, is_
         "cert_pct": 100.0 * cert / max(1, T) if is_op else float("nan"),
         "cert_full_pct": 100.0 * certf / max(1, T) if is_op else float("nan"),
         "proj_pct": 100.0 * proj / max(1, T) if is_op else float("nan"),
+        "jump_mean_abs": jump_mean_abs,
+        "jump_max_pos": jump_max_pos,
+        "jump_mean": jump_mean,
         "diverged": bool(not finite or abs(pos[-1]) > 5.0),
     }
 
@@ -160,6 +186,7 @@ def run_batched(dyn: AgingMotorDynamics, params: SystemParams, scenario_key: str
     cert = np.zeros(B, dtype=int)
     certf = np.zeros(B, dtype=int)
     projd = np.zeros(B, dtype=int)
+    jump_rows: list = []          # one [B] array per slow boundary, operator only
 
     tick = 0
     bidx = 0
@@ -224,9 +251,31 @@ def run_batched(dyn: AgingMotorDynamics, params: SystemParams, scenario_key: str
         tick += 1
 
         if tick % n_slow == 0:
+            # Context held during the interval that is now ending. Captured
+            # before the commit overwrites it.
+            c_old = np.stack([temp0, wear0], axis=-1)
             x[:, IDX_TEMP] = temp0 + slow_accum[:, 0]
             x[:, IDX_WEAR] = np.maximum(wear0 + slow_accum[:, 1], wear0)
             slow_accum[:] = 0.0
+
+            if is_op:
+                # Certificate boundary jump (manuscript Remark 2):
+                #     Delta_k = V(z(t_k+1); c_k+1) - V(z(t_k+1); c_k).
+                # The regulated state z is identical on both sides of the
+                # boundary; only the context switches, so this isolates exactly
+                # how much the reshaped energy bowl moves the certified value at
+                # a fixed point of the trajectory. This is the discrete quantity
+                # the chained comparison bound pays for, as opposed to the
+                # continuous term grad_c V . c_dot measured by the full-state
+                # audit, which is a surrogate for it and not the same number.
+                zb = torch.as_tensor(x[:, Z_INDEX], dtype=DTYPE)
+                with torch.no_grad():
+                    v_old = controller.lyapunov(
+                        zb, torch.as_tensor(c_old, dtype=DTYPE))
+                    v_new = controller.lyapunov(
+                        zb, torch.as_tensor(x[:, [IDX_TEMP, IDX_WEAR]], dtype=DTYPE))
+                jump_rows.append((v_new - v_old).numpy())
+
             if sc.temp_drift > 0:
                 temp_bias += sc.temp_drift * driftn[bidx]
             bidx += 1
@@ -235,11 +284,15 @@ def run_batched(dyn: AgingMotorDynamics, params: SystemParams, scenario_key: str
         buf.append(measure(k))
         obs = buf[0]
 
+    # [n_boundaries, B] -> per-lane sequences of Delta_k
+    jumps = np.stack(jump_rows, axis=0) if jump_rows else None
+
     out = []
     for b in range(B):
         out.append(_lane_metrics(
             pos_hist[:, b], u_hist[:, b], x[b], dt, pos0[b],
             int(cert[b]), int(certf[b]), int(projd[b]), T, is_op,
+            jumps=None if jumps is None else jumps[:, b],
         ))
     return out
 

@@ -317,19 +317,27 @@ $\Delta_k \le \bar{\Delta}$, under which
 \limsup_{k \to \infty} V_k \;\le\; \frac{\epsilon}{\alpha} \;+\; \frac{\bar{\Delta}}{1 - \lambda}.
 \label{eq:episode}
 \end{equation}
-We do not establish such a $\bar{\Delta}$ here, and we flag that the arithmetic is
+We do not \emph{prove} such a $\bar{\Delta}$ here, and the arithmetic is
 unforgiving: with $\alpha = 0.5$ and $T_s = 0.1$~s, $1 - \lambda \approx 0.049$, so
-a per-tick jump enters the episode bound amplified by roughly a factor of twenty.
-Establishing $\bar{\Delta}$, whether by a Lipschitz argument on the gate in $c$
-combined with the bounded per-tick context increment, or by a dwell-time or
-piecewise-Lyapunov treatment of the switched system, is the natural next
-theoretical step and is deliberately left open rather than asserted. What we do
-report is the continuous-time surrogate: the full-state audit of
-Section~\ref{sec:submanifold} measures $\nabla_c V^{\!\top} \dot{c}$ along every
-trajectory, and the resulting full-state certification rates in
-Table~\ref{tab:cert} are the empirical evidence that the context contribution stays
-small. A surrogate is not the discrete jump \eqref{eq:jump}, and we do not present
-it as one.
+a per-tick jump enters \eqref{eq:episode} amplified by a factor of $20.5$. We do,
+however, \emph{measure} $\Delta_k$ directly. At each slow boundary the evaluator
+evaluates the certificate twice at the same $z$, once under $c_k$ and once under
+$c_{k+1}$, which isolates the jump exactly rather than inferring it;
+Table~\ref{tab:jump} reports the result over the full sweep. The measured jumps are
+small, and their sign structure follows the physics: the nominal mean is
+\emph{negative}, the reshaped bowl reading slightly lower at fixed $z$ when the
+machine is not degrading, and turns positive only in the two regimes where
+temperature and wear are actually moving. Substituting the worst observed positive
+jump into \eqref{eq:episode} gives an implied $\limsup V$ between $3.4\times10^{-4}$
+and $5.0\times10^{-3}$, that is, between $1.7$ and $25$ times the intra-interval
+bound $\epsilon/\alpha = 2\times10^{-4}$, and still small in absolute terms.
+
+This is a measurement over tested trajectories, not a uniform bound over reachable
+states, and \eqref{eq:episode} inherits that status: it is an empirically
+instantiated bound, not a theorem. Establishing $\bar{\Delta}$ properly, by a
+Lipschitz argument on the gate in $c$ combined with the bounded per-tick context
+increment, or by a dwell-time or piecewise-Lyapunov treatment of the switched
+system, remains the natural next theoretical step.
 \end{remark}
 
 \subsection{Full-state audit}
@@ -413,6 +421,22 @@ C & $96.9\%$  & $94.7\%$  & $7.0\%$ & $0/15$ \\
 \end{tabular}
 \end{table}
 
+\begin{table}[t]
+\caption{Certificate boundary jump $\Delta_k$ at the 10\,Hz context switch,
+measured over all seeds and boundaries}
+\label{tab:jump}
+\centering
+\begin{tabular}{llll}
+\toprule
+Scen. & mean $|\Delta_k|$ & worst $\Delta_k^{+}$ & implied $\limsup V$ \\
+\midrule
+A & $1.1 \times 10^{-6}$ & $7.0 \times 10^{-6}$ & $3.4 \times 10^{-4}$ \\
+B & $1.3 \times 10^{-5}$ & $2.4 \times 10^{-4}$ & $5.0 \times 10^{-3}$ \\
+C & $9.5 \times 10^{-6}$ & $1.9 \times 10^{-4}$ & $4.0 \times 10^{-3}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 Tracking is competitive with LQR in every regime: within $2.7\%$ nominally,
 $2.1\%$ ahead under thermal/wear stress, and $7.7\%$ behind under stochastic
 disturbance, all within a few times the seed spread. Overshoot is cut by $7.1$
@@ -447,16 +471,19 @@ episode-level result at an amplification of roughly $1/(1 - e^{-\alpha T_s})
 \approx 20$ under the present gains. Two consequences are worth stating. First,
 the guarantee is weaker than a reader skimming Proposition~\ref{prop:ub} in
 isolation might assume, and the switched structure that makes the certificate
-adapt to aging is precisely what costs the global claim. Second, our instrument is
-indirect: we measure the continuous context term $\nabla_c V^{\!\top}\dot{c}$
-rather than the discrete jump itself, so the full-state percentages in
-Table~\ref{tab:cert} bound how much the context contributes between ticks, not how
-much $V$ moves across one. Directly logging $\Delta_k$ at each slow tick is
-cheap and is the first thing we would add; deriving $\bar{\Delta}$ from the gate's
-Lipschitz constant in $c$ and the bounded per-tick increment of $(T, W)$ is the
-first thing we would prove. We prefer to name this boundary than to obscure it,
-since a switched certificate whose global behavior is asserted rather than shown
-is exactly the failure mode this line of work exists to avoid.
+adapt to aging is precisely what costs the global claim. Second, and this is the
+part that remains genuinely open, the jump is \emph{measured} but not
+\emph{bounded}: Table~\ref{tab:jump} reports $\Delta_k$ observed directly at every
+context switch over all seeds, so \eqref{eq:episode} can be instantiated
+empirically, but a maximum over tested trajectories is not a uniform bound over
+reachable states. This is the same distinction that motivates regional
+verification over sampling in the first place, and we hold ourselves to it here:
+the episode-level number in Table~\ref{tab:jump} is evidence, not proof. Deriving
+$\bar{\Delta}$ from the gate's Lipschitz constant in $c$ against the bounded
+per-tick increment of $(T, W)$ would close it, and is the first thing we would
+prove. We prefer to name this boundary than to obscure it, since a switched
+certificate whose global behavior is asserted rather than shown is exactly the
+failure mode this line of work exists to avoid.
 
 \section{Conclusion}
 Monotone degradation forbids a decreasing certificate in the full state, and the

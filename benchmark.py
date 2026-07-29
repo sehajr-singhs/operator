@@ -140,6 +140,12 @@ def run_episode(env: AgingMotorEnv, ctrl, seed: int, scenario: str) -> dict:
         "cert_pct": 100.0 * certified / max(1, steps) if is_op else float("nan"),
         "cert_full_pct": 100.0 * certified_full / max(1, steps) if is_op else float("nan"),
         "proj_pct": 100.0 * projected / max(1, steps) if is_op else float("nan"),
+        # The boundary-jump statistics are instrumented in the batched evaluator,
+        # which is what main() uses; the single-instance path keeps the keys so
+        # both paths return the same schema.
+        "jump_mean_abs": float("nan"),
+        "jump_max_pos": float("nan"),
+        "jump_mean": float("nan"),
         "diverged": bool(not np.isfinite(pos).all() or abs(pos[-1]) > 5.0),
     }
 
@@ -309,7 +315,8 @@ def main():
 
             summary = {}
             for k in ["rmse", "settle", "overshoot", "effort", "effort_R", "wear",
-                      "cert_pct", "cert_full_pct", "proj_pct"]:
+                      "cert_pct", "cert_full_pct", "proj_pct",
+                      "jump_mean_abs", "jump_max_pos", "jump_mean"]:
                 mu, sd = stat(k)
                 summary[k] = mu
                 summary[k + "_std"] = sd
@@ -377,6 +384,28 @@ def main():
         print(f"  Scenario {k}: {s['diverged']}/{s['n_seeds']} episodes diverged | "
               f"mean cert {s['cert_pct']:.1f}% (full-state {s['cert_full_pct']:.1f}%) | "
               f"mean projection rate {s['proj_pct']:.1f}%")
+
+    # Certificate boundary jump Delta_k at the 10 Hz context switch (manuscript
+    # Remark 2). This is the discrete quantity the chained comparison bound pays
+    # for. max_pos is the per-episode worst positive jump, i.e. the empirical
+    # candidate for Delta_bar; the implied episode-level bound follows from
+    #     limsup V <= eps/alpha + Delta_bar / (1 - exp(-alpha * T_s)).
+    alpha, T_s, eps_relax = 0.5, 0.1, 1e-4
+    amp = 1.0 / (1.0 - math.exp(-alpha * T_s))
+    print()
+    print("=" * 78)
+    print("CERTIFICATE BOUNDARY JUMP  (operator, at each 10 Hz context switch)")
+    print("=" * 78)
+    print(f"{'Scenario':<10}{'mean |dV|':>12}{'mean dV':>12}"
+          f"{'worst +dV':>12}{'implied limsup V':>20}")
+    print("-" * 66)
+    for k in ["A", "B", "C"]:
+        s = agg[(k, "NeuralOperator")]
+        implied = eps_relax / alpha + max(s["jump_max_pos"], 0.0) * amp
+        print(f"{k:<10}{s['jump_mean_abs']:>12.3e}{s['jump_mean']:>12.3e}"
+              f"{s['jump_max_pos']:>12.3e}{implied:>20.3e}")
+    print(f"  amplification 1/(1-exp(-alpha*T_s)) = {amp:.2f} "
+          f"at alpha={alpha}, T_s={T_s}s")
     blocked = total_ep - total_div
     print(f"  Overall: {blocked}/{total_ep} operator episodes finished without boundary "
           f"divergence ({100.0 * blocked / max(1, total_ep):.1f}%).")
@@ -391,7 +420,9 @@ def main():
         fields = ["scenario", "controller", "n_seeds",
                   "rmse", "rmse_std", "settle", "overshoot", "overshoot_std",
                   "effort", "effort_R", "effort_R_std", "wear",
-                  "cert_pct", "cert_full_pct", "proj_pct", "diverged"]
+                  "cert_pct", "cert_full_pct", "proj_pct",
+                  "jump_mean_abs", "jump_max_pos", "jump_mean", "jump_max_pos_std",
+                  "diverged"]
         w = csv.DictWriter(fh, fieldnames=fields, extrasaction="ignore")
         w.writeheader()
         for (sc_key, name), s in agg.items():

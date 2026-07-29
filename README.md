@@ -279,6 +279,13 @@ verifiable by a reviewer with a Python install and an afternoon.
   stack aborts at import with `OMP: Error #15`.
 - `train.py` checkpoints every 25 iterations so an interrupted run costs at most 25.
 
+## License
+
+MIT, see [`LICENSE`](LICENSE). The archived pilot in
+`archive/operator_mini_test_pilot/` is covered by the same terms. Reviewers and
+researchers are free to audit, reuse, modify, and redistribute the control layers
+and the replication pipeline, with attribution.
+
 ## Scope
 
 One single-input simulated plant, whose wear law is a modelling choice with no

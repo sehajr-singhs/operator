@@ -1,3 +1,16 @@
 __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
+
+# LaTeX build artifacts
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Unpublished v2 working directory
+arch/

@@ -2,6 +2,8 @@
 
 **Sehaj Singh**, independent researcher. [Research portal](https://sehajr-singhs.github.io/website/)
 
+[**Paper (PDF)**](paper/main.pdf) · [Live site](https://sehajr-singhs.github.io/operator/) · [Replication](#replication)
+
 *Electric Adaptability* is the name I give to one research thesis: that a machine
 should be allowed to change while it runs, and that permission should be granted
 by a proof rather than by a test suite. This repository is the physical-deployment

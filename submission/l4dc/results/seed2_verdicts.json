@@ -1,0 +1,57 @@
+{
+  "relaxed_w0.0": {
+    "verdict": "verified"
+  },
+  "relaxed_w0.45": {
+    "verdict": "unknown",
+    "reason": "loose_bound"
+  },
+  "relaxed_w0.9": {
+    "verdict": "unknown",
+    "reason": "loose_bound"
+  },
+  "strict_w0.0": {
+    "verdict": "unknown",
+    "reason": "loose_bound"
+  },
+  "strict_w0.45": {
+    "verdict": "unknown",
+    "reason": "loose_bound"
+  },
+  "strict_w0.9": {
+    "verdict": "unknown",
+    "reason": "loose_bound"
+  },
+  "dense_grid_annulus_0.2_0.25": {
+    "w0.0": {
+      "max_G": -0.07120630930324967,
+      "at": [
+        0.2005,
+        -0.07
+      ],
+      "n_points": 363600,
+      "frac_G_gt_strict": 0.0,
+      "frac_G_gt_relaxed": 0.0
+    },
+    "w0.45": {
+      "max_G": -0.061408281692959005,
+      "at": [
+        0.201,
+        -0.069
+      ],
+      "n_points": 363600,
+      "frac_G_gt_strict": 0.0,
+      "frac_G_gt_relaxed": 0.0
+    },
+    "w0.9": {
+      "max_G": -0.049435571231034495,
+      "at": [
+        0.201,
+        -0.0675
+      ],
+      "n_points": 363600,
+      "frac_G_gt_strict": 0.0,
+      "frac_G_gt_relaxed": 0.0
+    }
+  }
+}

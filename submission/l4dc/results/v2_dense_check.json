@@ -1,0 +1,315 @@
+{
+  "eps": 0.01,
+  "seeds": {
+    "0": [
+      {
+        "wear": 0.0,
+        "max_slack_annulus": -62.90674951445559,
+        "frac_points_violating_annulus": 0.0,
+        "max_slack_inner_ring": -52.36142464446062,
+        "worst_inner_point": [
+          -0.15050000000000002,
+          0.015499999999999986
+        ]
+      },
+      {
+        "wear": 0.3,
+        "max_slack_annulus": -60.9158692249034,
+        "frac_points_violating_annulus": 0.0,
+        "max_slack_inner_ring": -53.94449496259547,
+        "worst_inner_point": [
+          -0.15000000000000002,
+          0.013999999999999985
+        ]
+      },
+      {
+        "wear": 0.6,
+        "max_slack_annulus": -55.211295409177495,
+        "frac_points_violating_annulus": 0.0,
+        "max_slack_inner_ring": -51.40739503912457,
+        "worst_inner_point": [
+          -0.15050000000000002,
+          0.012999999999999984
+        ]
+      },
+      {
+        "wear": 0.9,
+        "max_slack_annulus": -46.45959623697508,
+        "frac_points_violating_annulus": 0.0,
+        "max_slack_inner_ring": -44.02924606470943,
+        "worst_inner_point": [
+          -0.15000000000000002,
+          0.012499999999999983
+        ]
+      },
+      {
+        "wear": 0.95,
+        "max_slack_annulus": -44.92389999397214,
+        "frac_points_violating_annulus": 0.0,
+        "max_slack_inner_ring": -42.56817409338193,
+        "worst_inner_point": [
+          -0.15000000000000002,
+          0.012499999999999983
+        ]
+      },
+      {
+        "wear": 1.0,
+        "max_slack_annulus": -43.50222876275869,
+        "frac_points_violating_annulus": 0.0,
+        "max_slack_inner_ring": -40.0956385293913,
+        "worst_inner_point": [
+          -0.15000000000000002,
+          0.012999999999999984
+        ]
+      }
+    ],
+    "1": [
+      {
+        "wear": 0.0,
+        "max_slack_annulus": -4.912657439632246,
+        "frac_points_violating_annulus": 0.0,
+        "max_slack_inner_ring": -3.132911488013887,
+        "worst_inner_point": [
+          -0.15300000000000002,
+          -0.0040000000000000036
+        ]
+      },
+      {
+        "wear": 0.3,
+        "max_slack_annulus": 6.570186856715507,
+        "frac_points_violating_annulus": 0.00039737171464330416,
+        "max_slack_inner_ring": 0.024050828909837382,
+        "worst_inner_point": [
+          0.2,
+          0.010499999999999982
+        ]
+      },
+      {
+        "wear": 0.6,
+        "max_slack_annulus": -4.425815852804731,
+        "frac_points_violating_annulus": 0.0,
+        "max_slack_inner_ring": -3.31721575624358,
+        "worst_inner_point": [
+          -0.15200000000000002,
+          -0.015000000000000013
+        ]
+      },
+      {
+        "wear": 0.9,
+        "max_slack_annulus": 11.656352017600954,
+        "frac_points_violating_annulus": 0.00044274092615769714,
+        "max_slack_inner_ring": 0.06082845491297751,
+        "worst_inner_point": [
+          -0.17950000000000002,
+          -0.027999999999999997
+        ]
+      },
+      {
+        "wear": 0.95,
+        "max_slack_annulus": 11.689690699512877,
+        "frac_points_violating_annulus": 0.0004959324155193992,
+        "max_slack_inner_ring": 0.05710379694229682,
+        "worst_inner_point": [
+          -0.17900000000000002,
+          -0.028499999999999998
+        ]
+      },
+      {
+        "wear": 1.0,
+        "max_slack_annulus": 11.725338775123326,
+        "frac_points_violating_annulus": 0.0005804130162703379,
+        "max_slack_inner_ring": 0.061939791546429056,
+        "worst_inner_point": [
+          -0.1895,
+          -0.031
+        ]
+      }
+    ],
+    "2": [
+      {
+        "wear": 0.0,
+        "max_slack_annulus": 8.40996477555879,
+        "frac_points_violating_annulus": 0.00030506883604505635,
+        "max_slack_inner_ring": -0.01749813472563133,
+        "worst_inner_point": [
+          -0.1975,
+          -0.02200000000000002
+        ]
+      },
+      {
+        "wear": 0.3,
+        "max_slack_annulus": 9.250886699851684,
+        "frac_points_violating_annulus": 0.0003254067584480601,
+        "max_slack_inner_ring": 0.0409684540100353,
+        "worst_inner_point": [
+          -0.197,
+          -0.026499999999999996
+        ]
+      },
+      {
+        "wear": 0.6,
+        "max_slack_annulus": 10.197828005774936,
+        "frac_points_violating_annulus": 0.0003864205256570713,
+        "max_slack_inner_ring": 0.06235874841605234,
+        "worst_inner_point": [
+          0.195,
+          0.031
+        ]
+      },
+      {
+        "wear": 0.9,
+        "max_slack_annulus": 12.687625143330331,
+        "frac_points_violating_annulus": 0.0007525031289111389,
+        "max_slack_inner_ring": 0.05967653853356476,
+        "worst_inner_point": [
+          0.197,
+          0.04099999999999998
+        ]
+      },
+      {
+        "wear": 0.95,
+        "max_slack_annulus": 13.350595406903752,
+        "frac_points_violating_annulus": 0.0010278473091364206,
+        "max_slack_inner_ring": 0.07337464569580308,
+        "worst_inner_point": [
+          0.189,
+          0.04249999999999998
+        ]
+      },
+      {
+        "wear": 1.0,
+        "max_slack_annulus": 16.06412239498644,
+        "frac_points_violating_annulus": 0.0016802252816020026,
+        "max_slack_inner_ring": 0.06542361535402458,
+        "worst_inner_point": [
+          0.16599999999999998,
+          0.04099999999999998
+        ]
+      }
+    ],
+    "3": [
+      {
+        "wear": 0.0,
+        "max_slack_annulus": -28.166310049164622,
+        "frac_points_violating_annulus": 0.0,
+        "max_slack_inner_ring": -24.51814230103124,
+        "worst_inner_point": [
+          0.15000000000000002,
+          0.04299999999999998
+        ]
+      },
+      {
+        "wear": 0.3,
+        "max_slack_annulus": -26.856460725410766,
+        "frac_points_violating_annulus": 0.0,
+        "max_slack_inner_ring": -22.413646030419738,
+        "worst_inner_point": [
+          -0.15050000000000002,
+          -0.026499999999999996
+        ]
+      },
+      {
+        "wear": 0.6,
+        "max_slack_annulus": 11.512103539713642,
+        "frac_points_violating_annulus": 0.0005647684605757196,
+        "max_slack_inner_ring": 0.06177867114689415,
+        "worst_inner_point": [
+          0.1835,
+          0.01849999999999999
+        ]
+      },
+      {
+        "wear": 0.9,
+        "max_slack_annulus": 7.942525288272103,
+        "frac_points_violating_annulus": 0.0005459949937421777,
+        "max_slack_inner_ring": 0.030603054559007282,
+        "worst_inner_point": [
+          0.15649999999999997,
+          0.010499999999999982
+        ]
+      },
+      {
+        "wear": 0.95,
+        "max_slack_annulus": 7.116140206811162,
+        "frac_points_violating_annulus": 0.0003676470588235294,
+        "max_slack_inner_ring": 0.04604853276174314,
+        "worst_inner_point": [
+          -0.1935,
+          -0.01100000000000001
+        ]
+      },
+      {
+        "wear": 1.0,
+        "max_slack_annulus": -5.896438717803629,
+        "frac_points_violating_annulus": 0.0,
+        "max_slack_inner_ring": -4.649142214652015,
+        "worst_inner_point": [
+          -0.1565,
+          -0.010000000000000009
+        ]
+      }
+    ],
+    "4": [
+      {
+        "wear": 0.0,
+        "max_slack_annulus": -23.51522824359554,
+        "frac_points_violating_annulus": 0.0,
+        "max_slack_inner_ring": -17.75969678029403,
+        "worst_inner_point": [
+          0.15050000000000002,
+          0.04799999999999999
+        ]
+      },
+      {
+        "wear": 0.3,
+        "max_slack_annulus": 34.824288362564275,
+        "frac_points_violating_annulus": 0.0017615769712140176,
+        "max_slack_inner_ring": 0.20705192589155727,
+        "worst_inner_point": [
+          0.1885,
+          0.07600000000000001
+        ]
+      },
+      {
+        "wear": 0.6,
+        "max_slack_annulus": 40.10645287904598,
+        "frac_points_violating_annulus": 0.0033010012515644555,
+        "max_slack_inner_ring": 0.2361429664868611,
+        "worst_inner_point": [
+          0.194,
+          0.08750000000000002
+        ]
+      },
+      {
+        "wear": 0.9,
+        "max_slack_annulus": 143.63631287182625,
+        "frac_points_violating_annulus": 0.012880162703379223,
+        "max_slack_inner_ring": 0.2986456694633059,
+        "worst_inner_point": [
+          0.199,
+          0.10499999999999998
+        ]
+      },
+      {
+        "wear": 0.95,
+        "max_slack_annulus": 194.9237878824324,
+        "frac_points_violating_annulus": 0.016578535669586985,
+        "max_slack_inner_ring": 0.28951177813510637,
+        "worst_inner_point": [
+          0.1915,
+          0.10499999999999998
+        ]
+      },
+      {
+        "wear": 1.0,
+        "max_slack_annulus": 262.7255720086639,
+        "frac_points_violating_annulus": 0.021270337922403005,
+        "max_slack_inner_ring": 0.3145936617943675,
+        "worst_inner_point": [
+          0.197,
+          0.11299999999999999
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "A": {
+    "rmse": {
+      "mean_rel_pct": 2.7267255487558013,
+      "min_rel_pct": 1.3982287414806556,
+      "max_rel_pct": 3.7620232133088773,
+      "n_seeds_operator_lower": 0,
+      "n_seeds": 15,
+      "mean_diff": 0.0031744941155699407,
+      "paired_t": 15.481232251326691
+    },
+    "overshoot": {
+      "mean_rel_pct": 34.01821624715064,
+      "min_rel_pct": -100.0,
+      "max_rel_pct": 1537.6132230273915,
+      "n_seeds_operator_lower": 13,
+      "n_seeds": 15,
+      "mean_diff": 0.00065021838562482,
+      "paired_t": 0.7306893654839414
+    },
+    "effort": {
+      "mean_rel_pct": -12.940404207586854,
+      "min_rel_pct": -18.203934488052028,
+      "max_rel_pct": -8.226986482104905,
+      "n_seeds_operator_lower": 15,
+      "n_seeds": 15,
+      "mean_diff": -3.277360670159548,
+      "paired_t": -17.31046192857939
+    }
+  },
+  "B": {
+    "rmse": {
+      "mean_rel_pct": -2.0313680817433766,
+      "min_rel_pct": -3.4797205853149373,
+      "max_rel_pct": 0.7027375311627373,
+      "n_seeds_operator_lower": 14,
+      "n_seeds": 15,
+      "mean_diff": -0.003133081436313795,
+      "paired_t": -6.730619450158655
+    },
+    "overshoot": {
+      "mean_rel_pct": -86.48662489512027,
+      "min_rel_pct": -100.0,
+      "max_rel_pct": -55.54994897688862,
+      "n_seeds_operator_lower": 15,
+      "n_seeds": 15,
+      "mean_diff": -0.15840589577143416,
+      "paired_t": -21.261992010997876
+    },
+    "effort": {
+      "mean_rel_pct": 13.810920770644508,
+      "min_rel_pct": 3.5084427233509365,
+      "max_rel_pct": 21.33279657072265,
+      "n_seeds_operator_lower": 0,
+      "n_seeds": 15,
+      "mean_diff": 13.67910029804126,
+      "paired_t": 9.55174882067684
+    }
+  },
+  "C": {
+    "rmse": {
+      "mean_rel_pct": 7.743331137180125,
+      "min_rel_pct": 3.2518571062696076,
+      "max_rel_pct": 13.243168968537313,
+      "n_seeds_operator_lower": 0,
+      "n_seeds": 15,
+      "mean_diff": 0.009975343134752679,
+      "paired_t": 10.509987446702025
+    },
+    "overshoot": {
+      "mean_rel_pct": -80.75259729008711,
+      "min_rel_pct": -89.72442972843075,
+      "max_rel_pct": -49.391131615028996,
+      "n_seeds_operator_lower": 15,
+      "n_seeds": 15,
+      "mean_diff": -0.04248835045190182,
+      "paired_t": -18.574376105680635
+    },
+    "effort": {
+      "mean_rel_pct": -42.82564997238843,
+      "min_rel_pct": -54.922965273538,
+      "max_rel_pct": -30.253310576972776,
+      "n_seeds_operator_lower": 15,
+      "n_seeds": 15,
+      "mean_diff": -24.23559585760163,
+      "paired_t": -21.059546357805704
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "i_linear": 0,
+  "i_tanh": 0,
+  "i_mul": 0,
+  "clip": 0,
+  "reference_endpoint_tanh_prime_not_used_anywhere": 1655,
+  "pilot_F_interval": {
+    "unsound_boxes": 0,
+    "boxes": 6300
+  },
+  "v2_feasible_interval": {
+    "original_unsound_boxes": 2182,
+    "corrected_unsound_boxes": 0,
+    "boxes": 4500
+  },
+  "v2_decrease_interval_unsound_boxes": 0
+}

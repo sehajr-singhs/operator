@@ -1,0 +1,472 @@
+\documentclass[anon]{l4dc2027}
+% Camera-ready: \documentclass[final]{l4dc2027}
+
+% Loaded by the class: amsmath, amssymb, natbib, graphicx, url, algorithm2e
+\usepackage{times}
+\usepackage{booktabs}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Vd}{\dot V}
+
+\title[Certificates that age with the machine]{Certificates That Age With the Machine:\\
+Context-Scheduled Convex Lyapunov Functions and Sound Interval Branch-and-Bound for Neural Control Under Degradation}
+
+\author{%
+ \Name{Anonymous Authors} \Email{anonymous@anonymous.org}\\
+ \addr Anonymous Institution%
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}%
+A controller commissioned on a fresh machine carries a stability argument for that machine
+only. As windings heat and bearings wear, the operating point moves toward the actuator
+limit and the certified region of a fixed design shrinks. We study learned controllers whose
+Lyapunov certificate is convex in the regulated state and scheduled by the degradation
+coordinates, and we verify them with a vectorized interval branch-and-bound. Wear is
+monotone, so the equilibria form a continuum in the wear coordinate and no strict
+Lyapunov function exists in the full state; the certificate must treat temperature and wear
+as parameters. We report three studies. On a two-state permanent-magnet DC motor error
+model with saturation, four of five trained seeds certify the full searched region at every
+tested wear level, while fixed and gain-scheduled LQR lose $15\%$ of theirs; for the fifth seed
+the bound never closes, so it certifies nothing. A switched variant (a maximum of four
+context-scheduled quadratics with a control-Lyapunov filter) is certified on the full searched
+region at every wear level for only one of five seeds; the other four have genuine counterexamples
+at some wear levels, its hyperplane switching field is barely used, and a tuned PI loop beats it on
+every performance metric. On a 100-state multi-rate actuator with
+a per-step convex certificate, the learned controller beats a nominal LQR on regulation error
+only in the hot, worn scenario ($14$ of $15$ evaluation seeds) and trails it on every seed in
+the nominal and noisy scenarios. We also report two soundness bugs found in our own
+certifier, a branch-and-bound driver that discarded unresolved boxes and a non-monotone term
+enclosed by its endpoint values, and give every radius re-certified after the fixes.%
+\end{abstract}
+
+\begin{keywords}%
+neural Lyapunov functions, certified control, interval branch-and-bound, degradation,
+input-convex networks, switched systems
+\end{keywords}
+
+\section{Introduction}
+
+Electromechanical drives age. Copper resistance rises with temperature, friction rises with
+bearing wear, and insulation degrades at a rate that roughly doubles for every ten degrees
+of winding temperature \citep{dakin1948,montsinger1930}. For a speed loop on a permanent-magnet
+DC motor the consequence for control is concrete: the voltage needed just to hold the operating
+point climbs toward the supply rail, so less authority is left for rejecting disturbances. In the
+plant studied below the headroom to a $24$~V rail falls from $8.9$~V on the fresh machine to
+$6.0$~V on the worn one. A linear design certified on the fresh plant keeps working in simulation,
+but the region over which its quadratic Lyapunov function can be \emph{proved} to decrease shrinks.
+
+Learned controllers with Lyapunov certificates are an active line of work
+\citep{richards2018lyapunov,chang2019neural,dawson2023survey,yang2024lyapunov}. Most of it
+certifies a fixed plant. Degradation adds a structural feature that we use throughout: the wear
+coordinate is monotone, so it cannot appear inside a strictly decreasing certificate, and it
+should instead parameterize one. This makes the problem a parameter-dependent Lyapunov
+problem in the spirit of gain scheduling \citep{rugh2000gain}, with a learned controller and a
+learned, context-dependent certificate.
+
+\paragraph{Contributions.} We do not claim a controller that outperforms classical baselines.
+The contributions are narrower and, we hope, useful.
+\begin{enumerate}
+\item A simple observation (Proposition~\ref{prop:continuum}) that forces degradation
+coordinates out of the convex argument of the certificate, and two certificate families that
+respect it: a context-scheduled maximum of quadratics for a low-dimensional error model, and a
+partially input-convex network \citep{amos2017icnn} for a 98-dimensional regulated state.
+\item A vectorized interval-arithmetic branch-and-bound \citep{moore2009interval,gowal2018ibp}
+for decrease and control-Lyapunov feasibility conditions with input saturation, cross-checked
+against CROWN \citep{zhang2018crown,xu2020autolirpa}. We report two bugs in our own certifier,
+a driver that silently discarded unresolved boxes and an enclosure that bounded a non-monotone
+term by its endpoint values, an enclosure-by-enclosure audit against dense sampling, and every
+radius re-certified after the fixes.
+\item Three honest evaluations. The certified region of the single-quadratic controller holds across
+wear where the LQR region shrinks, but only on four of five training seeds; the switched controller
+is certified on one seed of five and its switching machinery is under-used; and on the high-dimensional plant the learned controller beats a nominal LQR on
+regulation error only in the degraded regime.
+\end{enumerate}
+All results are in simulation. Every number in this paper is read from a results file produced by
+a script, and the scripts that produced the new numbers are listed at the end of the paper.
+
+\section{Related work}
+
+Neural Lyapunov control trains a controller jointly with a candidate Lyapunov function and checks
+the decrease condition with a verifier: SMT solvers \citep{chang2019neural}, sampling plus
+Lipschitz arguments \citep{richards2018lyapunov}, or bound propagation such as CROWN and
+$\beta$-CROWN \citep{zhang2018crown,wang2021betacrown,yang2024lyapunov}. A survey is
+\citet{dawson2023survey}. Learned Lyapunov terms are also used as training regularizers without a
+region-level check \citep{cui2022lyapunov}; satisfaction of a decrease condition on samples does not
+imply it on a region, which is why nothing here is certified by sampling. Convexity of learned certificates via input-convex networks \citep{amos2017icnn} is used
+for stable dynamics models by \citet{kolter2019stable}. Our runtime repair is the scalar case of
+the min-norm control-Lyapunov and control-barrier quadratic programs
+\citep{sontag1989universal,freeman1996robust,ames2014clf,ames2017cbf}. For switching between
+certificates we rely on multiple Lyapunov functions \citep{branicky1998multiple,liberzon2003switching}
+and piecewise-quadratic constructions \citep{johansson1998piecewise}. Interval bound propagation
+\citep{gowal2018ibp} is the loosest bound in the CROWN family; we use it because for two-dimensional
+inputs aggressive branching makes looseness cheap to remove.
+
+\section{Problem setting}
+
+\paragraph{Aging motor.} The two-state studies use a permanent-magnet DC motor with standard
+electrical, mechanical and lumped thermal dynamics \citep{krishnan2001},
+\begin{equation}
+L\dot i = u - R(w,\theta)\,i - K_e(w)\,\omega,\quad
+J\dot\omega = K_t(w)\,i - B(w)\,\omega - \tau_L,\quad
+C_{th}\dot\theta = R(w,\theta)\,i^2 - \frac{\theta}{R_{th}(w)},
+\label{eq:pmdc}
+\end{equation}
+with $R$ carrying the copper temperature coefficient and $R$, $B$, $R_{th}$, $K_t=K_e$ drifting
+linearly in a wear index $w\in[0,1]$ whose rate follows an Arrhenius (Montsinger) law, so that
+$\dot w = k_{\mathrm{age}}\, 2^{(\theta+\theta_{\mathrm{amb}}-\theta_{\mathrm{ref}})/10}$ is positive
+\citep{dakin1948,montsinger1930}.
+The drift coefficients are assumed, not fitted. The input is limited to $|u|\le 24$~V, the setpoint is
+$\omega^\star=100$~rad/s with load $\tau_L=0.3$~N\,m, and the operating voltage rises from $15.1$~V
+at $w=0$ to $18.0$~V at $w=0.9$. The certified object is the error state
+$x=(\omega-\omega^\star,\,i-i^\star)$ normalized by a fixed diagonal scaling. With the context
+$c=(w,\theta,\tau_L,\omega^\star)$ frozen at its steady-state value, \eqref{eq:pmdc} is linear in
+$x$, so $\dot x_n = A_n(c)x_n + B_n\,\delta u$ holds exactly, with $\delta u = \mathrm{sat}(u^\star+v(x_n,c))-u^\star$
+and the rail as the only input nonlinearity.
+
+\paragraph{100-state actuator.} The third study uses a synthetic single-input actuator with state
+$x\in\R^{100}$: angle, rate, temperature $T$, wear $W$, and 96 latent coupling modes, with a
+torque-transfer efficiency $\eta = \exp(-k_T(T-T_{\mathrm{amb}})_+ - k_W W)$ multiplying the input and
+$\dot W = k_w|\omega|\max(T,0)\ge 0$. The mechanical part runs at 200~Hz with RK4; temperature and wear
+commit at 10~Hz; the feedback path has a 10~ms delay, ADC dead-bands, $|u|\le 12$~N\,m, and in one
+scenario sensor and actuator noise with a temperature-sensor random walk. The regulated state is
+$z\in\R^{98}$ (angle, rate, latent modes) and the context is $c=(T,W)$. The regulated dynamics are
+exactly affine in the scalar input, $\dot z = f_z(x) + g_z(x)u$ with $g_z = (\eta/J)e_2$.
+
+\begin{proposition}[No strict full-state certificate under monotone wear]
+\label{prop:continuum}
+In the 100-state model, every state with $z=0$, $T=T_{\mathrm{amb}}$ and any $W\ge 0$ is an equilibrium
+under zero input. Hence no equilibrium $x^\star$ is asymptotically stable in the full state, and no
+continuously differentiable $V$, positive definite about $x^\star$, satisfies $\Vd<0$ on a punctured
+neighborhood of $x^\star$.
+\end{proposition}
+\begin{proof}
+At $z=0$ the rate is zero, so $\dot W = k_w|\omega|\max(T,0)=0$, and $T$ relaxes to ambient. Every
+neighborhood of $x^\star=(0,T_{\mathrm{amb}},W^\star)$ contains another equilibrium $(0,T_{\mathrm{amb}},W^\star+\delta)$,
+from which the solution stays put and never approaches $x^\star$. A strict Lyapunov function on a
+punctured neighborhood would make $x^\star$ asymptotically stable \citep[Thm.~4.1]{khalil2002nonlinear},
+a contradiction.
+\end{proof}
+The simulator smooths $|\omega|$ as $\sqrt{\omega^2+10^{-8}}$, under which $\dot W>0$ at every state with $T>0$ and the full
+state has no equilibrium at all; the conclusion is the same.
+For the motor the Arrhenius rate is positive at every temperature, so $w$ never stops and the full state has no
+equilibrium either. The consequence is the design
+used below: the certificate is a function of the regulated state, positive definite in it, and the
+degradation coordinates enter only as parameters. Every certificate in this paper is therefore
+stated \emph{at a frozen context}, and across aging we certify at a grid of wear levels, not over the
+continuum of $w$ and not along the transition between them.
+
+\section{Certificates and the certifier}
+
+\subsection{Context-scheduled certificate families}
+
+\paragraph{Single and multiple quadratics (two-state).} The first controller, called single quadratic
+below, uses the certificate $V(x_n;c)=x_n^\top M(c)x_n$ with $M(c)=L(c)L(c)^\top+0.5I$ produced by a small network, so
+$V(0;c)=0$ and $M\succeq 0.5I$ for every parameter value. The control is a wear-scheduled linear core
+plus a bounded correction,
+\[
+v(x_n,c) = -g(w)\,k(c)^\top x_n + u_c\tanh(\mathrm{mlp}(x_n,c)) - u_c\tanh(\mathrm{mlp}(0,c)),
+\]
+with $u_c=8$~V, where $g$ is nondecreasing in $w$. The second controller (``switched'') replaces $M$ by a
+set of $K=4$ matrices,
+\begin{equation}
+V(x_n;c) = \max_{j\le K}\; x_n^\top P_j(c)\,x_n,\qquad P_j(c)=L_j(c)L_j(c)^\top + 0.3I,
+\label{eq:maxquad}
+\end{equation}
+a convex, piecewise-quadratic function \citep{johansson1998piecewise} whose pieces are reshaped by
+the context. In this variant the context is lifted by an invertible coupling network \citep{dinh2017realnvp}
+and cut by a bank of eight hyperplanes; the sign pattern selects a polytopal cell that is meant to act as
+a discrete mode for the piecewise-affine controller. A runtime filter returns the closest admissible
+voltage to the nominal command satisfying $\nabla V^\top(A_nx_n+B_n\delta u)+\alpha V\le 0$, which for a
+scalar input is a clip.
+
+\paragraph{Partially input-convex certificate (98 regulated states).} For the large plant the
+certificate is $V(z;c)=\mathrm{relu}(\phi(z;c)-\phi(0;c))+\varepsilon_0\|z\|^2$ with $\varepsilon_0=10^{-3}$, where $\phi$
+is a network convex in $z$ whose hidden-to-hidden weights are $W_k^{\mathrm{eff}}(c)=W_k^+\odot(r_k(c)q_k(c)^\top)$
+with $W_k^+, r_k, q_k\ge 0$. Nonnegative weights and convex nondecreasing activations keep $\phi$ convex
+in $z$ \citep{amos2017icnn}; the construction gives $V(0;c)=0$ and $V\ge\varepsilon_0\|z\|^2$ for any parameters.
+Because the input is scalar and enters affinely, the min-norm repair of a raw command onto
+$a u + b\le \epsilon$, with $a=\nabla_zV^\top g_z$ and $b=\nabla_zV^\top f_z+\alpha V$, is closed form,
+\[
+u^\star = u_{\mathrm{raw}} - \frac{a\,\mathrm{relu}(au_{\mathrm{raw}}+b+\delta-\epsilon)}{a^2+\rho},
+\]
+with $\alpha=0.5$,
+$\epsilon=10^{-4}$, a small back-off $\delta$ and a scale-aware regularizer $\rho$.
+
+\paragraph{Switching with the dominant physics.} We also tested whether the certificate should switch
+when the dominant power flow changes. A regime is the argmax of four powers at the operating point:
+electromagnetic $|K_e\omega i|$, ohmic $Ri^2$, cooling $\theta/R_{th}$, and friction $B\omega^2$. For each
+reachable regime we take the quadratic $P_r$ solving $A_{cl,r}^\top P_r+P_rA_{cl,r}=-Q$ for the closed
+loop linearized there, and enforce the multiple-Lyapunov ordering $sP_{\mathrm{th}}\preceq P_{\mathrm{EM}}$ with
+$s=\lambda_{\min}(P_{\mathrm{EM}},P_{\mathrm{th}})$, so the certified energy cannot jump up at an
+electromagnetic-to-thermal switch \citep{branicky1998multiple}. Because wear is monotone, along a
+fixed-load aging path in which the regime changes at most once, this single ordering is the only
+condition needed at the switch. This is a linear analysis of the per-regime closed loops; it is not
+verified by the branch-and-bound below.
+
+\subsection{Sound interval branch-and-bound}
+
+Fix $c$. For the single-quadratic controller we certify, on the $\ell_\infty$ annulus
+$\mathcal{A}(\rho)=\{x_n: r_0\le\|x_n\|_\infty\le\rho\}$ with $r_0=0.2$, the exponential decrease
+condition with saturation,
+\begin{equation}
+G(x_n) \;=\; \nabla V(x_n)^\top\big(A_nx_n + B_n\,\delta u(x_n)\big) + \alpha V(x_n) \;\le\; \tau ,
+\label{eq:dec}
+\end{equation}
+with $\alpha=4$. We report the strict threshold $\tau=-10^{-2}$; the archived pilot used the relaxed
+$\tau=+10^{-2}$. Because $M\succeq 0.5I$, on $\mathcal{A}$ we have $V\ge 0.5r_0^2=0.02$, so even the relaxed
+condition implies $\Vd\le-(4-10^{-2}/0.02)V=-3.5V$ for the learned certificate. The linear baselines
+use the matrix solving $A_{cl}^\top M + MA_{cl}=-I$, whose smallest eigenvalue is about $10^{-3}$, so for
+them only the strict threshold implies decrease near the inner boundary.
+
+For the switched controller we certify control-Lyapunov feasibility within the rail: for every quadratic
+$j$ that can be the maximum on a box,
+\begin{equation}
+\min_{\delta u\in[\underline u,\overline u]}\; 2x_n^\top P_j\big(A_nx_n + B_n\delta u\big) + \alpha\,x_n^\top P_jx_n \;\le\; -10^{-2},
+\label{eq:clf}
+\end{equation}
+with $\alpha=1$ and $[\underline u,\overline u]=[-24-u^\star,\,24-u^\star]$. A quadratic is skipped on a box only
+if its interval upper bound lies below another quadratic's lower bound, which is sound. This certifies that a
+decreasing input exists inside the rail at every point of the annulus; the runtime filter selects one. Two
+caveats apply. First, \eqref{eq:clf} says nothing about the nominal network. Second, at points where two
+quadratics tie, \eqref{eq:clf} allows each active piece its own minimizing input, so a common decreasing input
+is not verified on that measure-zero set.
+
+Every quantity in \eqref{eq:dec} and \eqref{eq:clf} is a composition of linear maps, $\tanh$, clipping, products
+and, in \eqref{eq:clf}, the term $m(g)=\min(g\underline u,g\overline u)$ with $g=2x_n^\top P_jB_n$. Linear maps split
+weights by sign, the monotone $\tanh$ and clip map endpoints, and products take extreme corner products. Since every
+certificate is quadratic, $\nabla V=2Px_n$ is linear and no derivative of $\tanh$ is ever enclosed. The term $m$ is the
+exception that needs care: it is concave in $g$ with its maximum $m(0)=0$, so an upper bound over $[g_l,g_h]$ is $0$ when
+$0\in[g_l,g_h]$ and $m$ at the endpoint nearest $0$ otherwise (see below). The annulus is covered by fixed $0.1\times0.1$ cells, so the cover for a smaller $\rho$ is a subset
+of the cover for a larger one and the verdict is monotone in $\rho$. Uncertified boxes are bisected along their
+longest edge, all boxes in a batch are bounded in one vectorized call, and the largest certified $\rho$ is found
+by bisection to a tolerance of $0.05$ under a fixed search ceiling ($\rho\le 3.0$ for the single quadratic,
+$\rho\le 2.5$ for the switched controller). The bisection can therefore return at most $2.956$ and $2.463$
+respectively; a value at that ceiling is a lower bound on the true certifiable radius.
+
+\paragraph{Two soundness bugs, and the fixes.} \emph{Driver.} The original driver kept, after each round, only the
+uncertified boxes wider than the minimum width $2\times10^{-3}$; narrow uncertified boxes were dropped
+whenever some other box was still wide, and the verdict could read ``verified'' with part of the annulus
+never certified. We found it because the random audit of the gain-scheduled LQR at $w=0.9$ found a point with
+$G=0.031>\tau=10^{-2}$ inside a radius ($1.731$) that the driver had certified. The
+corrected driver stops as soon as any unresolved box reaches the minimum width, probes its center, and
+returns ``violation'' if the condition fails there and ``unknown'' otherwise; nothing is ever discarded.
+For the single-quadratic study this changed exactly one archived number: the gain-scheduled LQR radius at
+$w=0.9$ dropped from $1.731$ to $1.688$ under the relaxed threshold. \emph{Enclosure.} We then audited every
+enclosure by drawing random boxes and comparing each claimed bound with dense samples inside the box
+(\texttt{enclosure\_audit.json}). The linear, $\tanh$, product and clip rules and the complete bound on $G$ in
+\eqref{eq:dec} had no violations ($0$ of $6{,}300$ composite boxes over all seven controllers). The bound on
+\eqref{eq:clf} did: the original code bounded $m(g)$ above by its smallest corner value, which is a lower bound,
+because $m$ is not monotone. It under-bounded the true slack on $2{,}182$ of $4{,}500$ random boxes. With the
+endpoint-nearest-zero rule above, the corrected bound has no violations. Every switched-controller radius below
+uses the corrected bound; the archived values are shown dotted in Figure~\ref{fig:radius}b.
+
+\paragraph{Cross-check.} On 24 boxes at $w=0.9$ (seed 0), both the interval lower bound and the CROWN
+lower bound from auto\_LiRPA \citep{xu2020autolirpa} stay at or below a dense-grid minimum of $-G$, with no
+contradictions. Bounding the whole annulus as one box certifies nothing for either method (interval bound
+$-32{,}895$ in $0.009$~s, CROWN $-60{,}513$ in $0.054$~s, optimized CROWN $-21{,}920$ in $3.1$~s), so branching,
+not bound tightness, does the work here. With branching, one radius bisection for a learned controller takes
+$1.09$~s on average on a laptop CPU.
+
+\section{Results}
+
+\subsection{Single-quadratic controller on the aging motor}
+
+Five controllers were trained with different seeds over $w\in[0,0.9]$ on the saturated closed loop. Table~\ref{tab:pilot}
+and Figure~\ref{fig:radius}a give the certified radius at seven wear levels.
+
+\begin{table}[t]
+\centering\small
+\caption{Certified radius $\rho$ (normalized $\ell_\infty$) of the exponential decrease condition \eqref{eq:dec}, $\alpha=4$,
+corrected branch-and-bound. Strict threshold $\tau=-10^{-2}$ unless marked; $2.956$ is the search ceiling.
+Source: \texttt{recertify\_sound.json}.}
+\label{tab:pilot}
+\begin{tabular}{lccccccc}
+\toprule
+wear $w$ & 0 & 0.15 & 0.3 & 0.45 & 0.6 & 0.75 & 0.9 \\
+\midrule
+voltage headroom (V) & 8.89 & 8.55 & 8.17 & 7.74 & 7.24 & 6.66 & 5.99 \\
+fixed LQR & 1.994 & 1.994 & 1.994 & 1.950 & 1.906 & 1.819 & 1.688 \\
+gain-scheduled LQR & 1.994 & 1.994 & 1.950 & 1.906 & 1.862 & 1.775 & 1.688 \\
+learned, seeds 0, 1, 3, 4 & 2.956 & 2.956 & 2.956 & 2.956 & 2.956 & 2.956 & 2.956 \\
+learned, seed 2 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\
+learned, seed 2 ($\tau=+10^{-2}$) & 2.956 & 2.956 & 2.956 & 0 & 0 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_radius.pdf}
+\caption{(a) Certified radius of the single-quadratic controllers and LQR across wear (strict condition, small vertical
+offsets separate overlapping seeds). (b) Control-Lyapunov-feasible radius of the five switched controllers with the corrected
+enclosure (markers) and, dotted, the archived values from the unsound enclosure; the shaded band is past the training range
+$w\le 0.9$. Both from \texttt{recertify\_sound.json}.}
+\label{fig:radius}
+\end{figure}
+
+\paragraph{What holds.} Both LQR designs lose $15.3\%$ of their certified radius between $w=0$ and $w=0.9$
+($1.994\to1.688$); under the relaxed threshold the fixed design loses $13.2\%$. Four of five learned controllers certify
+the full searched region at every wear level, which at $w=0.9$ is at least $1.75$ times the LQR radius. The learned
+certificate is co-trained and context-scheduled, while the LQR certificate is the matrix from one Lyapunov equation, so
+this compares \emph{provable} regions, not controllers.
+
+\paragraph{What does not.} Seed 2 certifies nothing under the strict threshold, and under the relaxed one nothing from
+$w=0.45$ on. This is verifier incompleteness, not a counterexample: the search ends with unresolved boxes at the minimum
+width whose centers satisfy the condition, and on a $1001\times1001$ grid of the smallest annulus ($0.2\le\|x_n\|_\infty\le0.25$)
+the largest value of $G$ is $-0.049$ at $w=0.9$, inside even the strict threshold (\texttt{seed2\_verdicts.json}). Whether finer
+branching would certify it is open; as it stands, one in five trained controllers carries no certificate. Nor is the learned controller more
+stable in simulation: from speed disturbances of $15$ and $30$~rad/s at $w=0$ and $w=0.9$, both the learned controller and
+the fixed LQR recover on the full nonlinear plant (\texttt{closed\_loop.json}). The advantage is a larger region that can be
+proved, not a better loop.
+
+\paragraph{Where it breaks.} For seed 0 at $\rho=1.5$ and $w=0$, rates $\alpha\in\{2,4,8\}$ are certified and $\alpha=16$ has a
+counterexample. At $\alpha=4$ and $\rho=1.5$, the certificate holds at $w\in\{0.9,1.0,1.1,1.3\}$, past the training range, and
+fails with a counterexample at $w=1.5$ (re-run with the corrected driver; same verdicts as the archived run).
+
+\subsection{Switched controller and the physics regime}
+
+\paragraph{Certified feasibility.} Figure~\ref{fig:radius}b shows the radius certified by \eqref{eq:clf} for five switched
+controllers. With the corrected enclosure, only seed 0 is certified: it holds the search ceiling ($2.463$, a speed error of
+about $37$~rad/s) at all six wear levels from $0$ to $1.0$, including $w=0.95$ and $1.0$ beyond training. Seed 3 is certified
+to the ceiling at $w=0.3$ only. Every other seed and wear level certifies radius $0$. The archived values, computed with the
+unsound bound, had put seeds 0 to 3 at or near the ceiling everywhere. A dense $801\times801$ grid of exact pointwise slack
+(\texttt{v2\_dense\_check.json}) shows that most of these failures are real: seeds 1, 2 and 4 at most wear levels and seed 3 at
+$w\in\{0.6,0.9,0.95\}$ have points, between $0.04\%$ and $2.1\%$ of the grid, where no input in the rail decreases $V$. For seed 1
+at $w\in\{0,0.6\}$, seed 3 at $w\in\{0,1.0\}$ and seed 4 at $w=0$ the grid finds no violation, so there the failure may be
+verifier incompleteness. The guarantee, where it exists, rests on feasibility plus the filter: the decrease condition for the
+\emph{nominal} network alone certifies radius $0$ at all four tested wear levels for the smoke-test checkpoint
+(\texttt{smoke\_metrics.json}).
+
+\paragraph{The switching field is barely used.} Across $w\in\{0,0.3,0.6,0.9,1.0\}$ the context of four of five seeds stays in a single
+hyperplane cell; seed 2 changes cell once, between $w=0$ and $0.3$ (\texttt{v2\_switching\_usage.json}). The polytopal modes do
+not switch with aging. What does change is which quadratic in \eqref{eq:maxquad} is active: for seed 0, the piece that is the
+maximum on $78\%$ of the state box at $w=0$ is never the maximum at $w\ge 0.6$, and another piece grows from $1\%$ to $80\%$. In
+every seed and wear level, two or three of the four pieces are the maximum somewhere in the box. The certificate reshapes with aging; the discrete mode structure we built
+for that purpose does not participate.
+
+\paragraph{The regime boundary is reached only at end of life.} At a fixed feasible load the operating point stays electromagnetically
+dominant up to $w=0.9$; the electromagnetic and ohmic powers become equal at $w=0.927$ (\texttt{task3b\_metrics.json}). We
+compared the assumed Arrhenius wear law with a measured run-to-failure trajectory (NASA IMS bearing set 2, bearing 1, 984 vibration
+snapshots over 164~h, outer-race failure \citep{qiu2006wavelet,nasaims}), normalized from baseline to peak RMS. The measured curve
+is flat then knees: it passes $0.1$ at $72\%$ of life and $0.5$ at $99\%$, while the simulator law passes $0.5$ at $83\%$ and fits the
+measured curve with $R^2=-9.87$ (\texttt{task3\_metrics.json}). At the regime boundary the measured trajectory moves $61$ times faster
+in wear per unit life than the simulator law ($dw/d\ell = 511$ versus $8.34$). The ordering $sP_{\mathrm{th}}\preceq P_{\mathrm{EM}}$ holds with
+$s=0.847$. So the regime switch, if it occurs, occurs at the end of life and abruptly. Seed 0, the one certified switched
+controller, keeps its certified radius at $w=0.95$ and $1.0$, on the thermal side of the boundary. Two limits apply: the bearing data constrain
+only the shape of the friction and wear axis (no winding temperature is recorded), and friction power never exceeds $2.4\%$ of the
+total even with measured wear, so the data do not move the regime partition itself.
+
+\paragraph{Performance against a tuned PI loop.} A PI controller tuned by ITAE on the fresh plant ($K_p=0.448$, $K_i=5.14$, gains
+then frozen) recovers from a $15$~rad/s speed disturbance, inside the certified region, in $0.15$ to $0.23$~s across wear; the switched
+controllers that stay near the setpoint take $0.74$ to $1.2$~s, with a residual error that grows from $0.13\%$ at $w=0$ to $7.8\%$ at $w=0.9$ against
+about zero for PI. Only $3$, $5$, $4$ and $3$ of $5$ seeds end within $25$~rad/s of the setpoint at $w=0,0.3,0.6,0.9$, and with the corrected
+bound only seed 0 is certified at all. Started from rest, outside the certified region, $3$, $4$, $3$ and $2$ of $5$ seeds are stable
+against $5$ of $5$ for PI (\texttt{pid\_benchmark.json}). The learned controller has zero overshoot where PI has $2.4\%$ to $2.9\%$. On this
+single-input loop PI is close to the best one can do; the learned controller's only advantage is a certificate that PI does not have.
+
+\subsection{100-state actuator}
+
+One controller (a graph neural operator \citep{li2020gno} feeding the projection of Section~4.1) was trained for 330 iterations with
+on-policy aggregation of closed-loop states \citep{ross2011dagger}. The baseline is an LQR on the regulated subsystem linearized at the
+nominal point ($T$ ambient, $W=0$), whose gain under-actuates once efficiency drops; a gain-scheduled LQR was not evaluated on this plant.
+Each scenario is run over 15 evaluation seeds (initial latent states and noise), with every controller seeing the same draws, so differences
+are paired. Scenarios are A (cold, unworn), B ($95^\circ$C, $W=0.55$), and C ($55^\circ$C, $W=0.2$, with noise). The task is regulation from a
+$0.8$~rad initial error over $10$~s.
+
+\begin{table}[t]
+\centering\small
+\caption{100-state actuator, mean over 15 evaluation seeds of one trained controller. ``Wins'' counts seeds on which the learned controller is
+lower than LQR. Sources: \texttt{results\_summary.csv}, \texttt{paired\_stats\_100state.json}, \texttt{derived\_numbers.json}.}
+\label{tab:big}
+\begin{tabular}{lcccccccc}
+\toprule
+& \multicolumn{3}{c}{RMSE (rad)} & \multicolumn{2}{c}{overshoot (rad)} & \multicolumn{3}{c}{effort $\int u^2dt$} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}\cmidrule(lr){7-9}
+scen. & LQR & learned & wins & LQR & learned & LQR & learned & wins \\
+\midrule
+A & 0.1166 & 0.1198 & 0/15 & 0.0007 & 0.0013 & 25.3 & 22.0 & 15/15 \\
+B & 0.1527 & 0.1496 & 14/15 & 0.1842 & 0.0258 & 99.2 & 112.9 & 0/15 \\
+C & 0.1297 & 0.1397 & 0/15 & 0.0524 & 0.0099 & 56.7 & 32.4 & 15/15 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_paired.pdf}
+\caption{Per-seed paired differences, learned controller minus LQR, on the 100-state actuator (bar: mean; green: learned lower). From
+\texttt{results\_episodes.csv}.}
+\label{fig:paired}
+\end{figure}
+
+\paragraph{Regulation error.} Table~\ref{tab:big} and Figure~\ref{fig:paired} give the result plainly. The learned controller has lower RMSE
+than LQR only in the hot, worn scenario B ($-2.1\%$ on average, lower on $14$ of $15$ seeds). It is worse on every seed in the nominal
+scenario A ($+2.7\%$, range $+1.4\%$ to $+3.8\%$) and in the noisy scenario C ($+7.7\%$, range $+3.3\%$ to $+13.2\%$). The paired
+differences are large relative to their spread ($|t|>6$ in all three scenarios), so these are not seed noise. Overshoot is lower on every
+seed in B (mean $7.1$ times lower) and C (mean $5.3$ times lower); in A both are near zero. Control effort is lower in A and C and $13.8\%$
+higher in B on every seed: the learned controller spends more energy to hold the decay condition on a plant running at a fraction of its
+nominal efficiency.
+
+\paragraph{What the certificate means here.} The certificate is enforced per step, not certified over a region; interval branch-and-bound in
+98 dimensions was not attempted. Holding $c$ over a 10~Hz interval, enforcing $D=\nabla_zV^\top f_z+\alpha V\le\epsilon$ gives
+$\Vd\le-\alpha V+\epsilon$ and, by the comparison lemma \citep[Lemma~3.4]{khalil2002nonlinear}, $V\le\epsilon/\alpha=2\times10^{-4}$
+asymptotically within the interval, a ball of radius $\sqrt{\epsilon/(\alpha\varepsilon_0)}$ by the structural floor. This holds only on steps where
+the condition is actually met. Measured over all seeds the condition holds on $100\%$, $99.9\%$ and $96.9\%$ of steps in A, B and C (minimum
+over seeds $99.05\%$ in B, $95.35\%$ in C). Including the context drift term $\nabla_cV^\top\dot c$ that the reduced certificate sets aside,
+these fall to $100\%$, $98.5\%$ and $94.7\%$, with one B seed at $79.5\%$. At each 10~Hz boundary the bowl is reshaped; the measured worst
+positive jump $\Delta$ of $V$ is $3.0\times10^{-5}$, $4.8\times10^{-4}$ and $2.6\times10^{-4}$. Chaining intervals with
+$\lambda=e^{-\alpha\cdot0.1}$ gives $\limsup V\le\epsilon/\alpha+\bar\Delta/(1-\lambda)$, and the factor $1/(1-\lambda)\approx20.5$ turns these
+into implied bounds of $8.1\times10^{-4}$, $1.0\times10^{-2}$ and $5.5\times10^{-3}$. These are measurements on tested trajectories, not a
+uniform bound on $\bar\Delta$, so the episode-level statement is evidence, not a theorem.
+
+\paragraph{Is the projection load-bearing?} Replacing the projection with plain saturation of the raw command, same checkpoint and same draws,
+gives identical results in A (RMSE $0.1198$ both), RMSE $0.1496$ versus $0.1496$ in B and $0.1397$ versus $0.1392$ in C, effort within $3\%$, and no
+divergence in either case (\texttt{ablation\_100state.json}). The projection modifies the command on $0\%$, $3.4\%$ and $7.0\%$ of steps on average
+(up to $29.6\%$ on one B seed). The behaviour comes from the trained policy; the projection adds the per-step guarantee, not performance.
+
+\section{Discussion and limitations}
+
+\paragraph{What is certified.} For the two-state motor model at a frozen context: (i) for four of five single-quadratic controllers, exponential
+decrease at rate $\alpha=4$ with saturation on the annulus $0.2\le\|x_n\|_\infty\le2.956$ at each of seven wear levels in $[0,0.9]$; (ii) for one
+of five switched controllers, existence of a decreasing input within the rail on $0.15\le\|x_n\|_\infty\le2.463$ at six wear levels in $[0,1]$
+(plus one further seed at one wear level).
+Both are sound statements about the frozen-context linear error dynamics with the rail, verified by a corrected interval branch-and-bound. For
+the 100-state plant, nothing is certified over a region; the decay condition is enforced per step where the actuator has authority.
+
+\paragraph{What is not.} Certificates are pointwise in wear, so transitions between wear levels and the slow thermal states are not covered; the
+two-state result uses the error model at the steady temperature, not the joint electro-thermal dynamics. The thresholds in \eqref{eq:dec} and
+\eqref{eq:clf} are absolute, so they depend on the scale of $V$; the strict threshold removes the ambiguity for decrease but the radii of differently
+scaled certificates are still not a controller comparison. At ties of \eqref{eq:maxquad} a common decreasing input is not verified. The regime
+switch is analyzed with linear per-regime quadratics, not verified, and the plant uses one wear index for insulation and bearing aging, which the
+bearing data show are different mechanisms with different shapes. The wear drift coefficients are assumed. Results on the 100-state plant come from
+one trained controller; training variability on it is not measured, and the stronger baseline, a gain-scheduled LQR, is missing there.
+
+\paragraph{Where the approach helps.} The pattern across all three studies is the same. Classical loops tuned on the fresh plant keep working in
+simulation, and on a single-input motor a tuned PI loop is faster than anything we trained. The learned, context-scheduled certificate helps where the
+question is what can be \emph{proved} as the plant degrades: it keeps a larger certified region across wear when training succeeds, and on the
+high-dimensional plant the learned controller pulls ahead of a nominal LQR only once efficiency has dropped. Training reliability, and its interaction with
+verifier tightness, is the open problem: one of five seeds cannot be certified in the first study and four of five have real
+counterexamples in the second. Folding the region bound into training, which interval bounds make
+differentiable \citep{gowal2018ibp}, is the natural next step.
+
+\section{Conclusion}
+
+Monotone degradation forbids a strict certificate in the full state, so the certificate must be scheduled by the degradation coordinates. With that
+design and a sound branch-and-bound, a learned controller on an aging motor certifies a region that does not shrink with wear on most, not all, seeds,
+where linear designs lose $15\%$. The switched variant is certified on one seed of five, its switching structure is mostly idle, PI wins on
+performance, and on a 100-state actuator the learned controller beats a nominal LQR on regulation error only in the degraded regime. We also
+found and fixed two bugs in our own certifier, one of which had overstated most of the switched-controller results; the certifier needs the
+same scrutiny as the controller.
+
+\paragraph{Reproducibility.}
+\label{app:repro}
+Each number cites the results file it comes from. The new files were produced by nine short scripts on a laptop CPU
+without retraining; the projection-on run of the ablation reproduces the committed 100-state summary to full precision.
+
+\bibliography{refs}
+
+\end{document}

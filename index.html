@@ -53,22 +53,34 @@ footer a { color: var(--mute); }
 
 <section>
   <h2>Summary</h2>
-  <p>A controller commissioned on a fresh machine carries a stability argument for that machine only. As windings heat and bearings wear, the operating point drifts toward the actuator limit and a fixed design's certified region shrinks.</p>
-  <p>This work studies learned controllers whose Lyapunov certificate is convex in the regulated state and scheduled by the degradation coordinates, and verifies them with a vectorized interval branch-and-bound. Because wear is monotone, no strict Lyapunov function exists in the full state, so temperature and wear are treated as parameters of the certificate.</p>
+  <p>A controller commissioned on a fresh machine carries a stability argument for that machine only. As windings heat and bearings wear, the operating point drifts toward the actuator limit, and a fixed design's certified region shrinks. The guarantee didn't fail; the machine it described stopped existing.</p>
+  <p>This work studies learned controllers whose Lyapunov certificate is convex in the regulated state and scheduled by the degradation coordinates, so the proof moves with the machine. They are verified with a vectorized interval branch-and-bound, and every command passes through a closed-form projection that enforces the certificate's decrease condition before it reaches the actuator.</p>
   <div class="stats"><div class="stat"><b>4 of 5</b><span>seeds certified at every wear level (2-state motor)</span></div><div class="stat"><b>15%</b><span>certified region lost by fixed and scheduled LQR</span></div><div class="stat"><b>14 of 15</b><span>seeds where it beats LQR, hot and worn</span></div><div class="stat"><b>2</b><span>soundness bugs found in our own certifier, fixed</span></div></div>
 </section>
 
+<section>
+  <h2>How a command is issued</h2>
+  <figure><img src="assets/d_loop.png" alt="Loop: learned operator, projection onto the decay half-space, plant with heat and wear, state feedback; certificate scheduled by temperature and wear."></figure><p>The learned command is never trusted directly. Because the regulated dynamics are affine in the scalar input, projecting it onto the half-space where the certificate decreases is one dot product: analytic, differentiable, no solver in the loop. The certificate is built so V(0) = 0 and V &ge; &epsilon;|z|<sup>2</sup> hold for any weights, before training starts.</p>
+</section>
+<section>
+  <h2>Why the certificate is scheduled</h2>
+  <figure><img src="assets/d_wear.png" alt="Schematic: equilibria move along the wear coordinate toward the actuator limit."></figure><p>Wear only goes one way, so the equilibria form a continuum in the wear coordinate and no strict Lyapunov function exists in the full state. Temperature and wear therefore enter the certificate as parameters, and it is verified at each tested wear level.</p>
+</section>
 <section>
   <h2>Three studies</h2>
   <table><tr><th>Study</th><th>Result</th></tr><tr><td>2-state DC motor, convex certificate</td><td>4 of 5 seeds certify the full searched region at every tested wear level; fixed and gain-scheduled LQR lose 15% of theirs; the fifth seed certifies nothing</td></tr><tr><td>2-state motor, switched certificate</td><td>certified everywhere for 1 of 5 seeds; the other 4 have real counterexamples, and a tuned PI loop beats it on every performance metric</td></tr><tr><td>100-state multi-rate actuator</td><td>beats nominal LQR on regulation error only when hot and worn (14 of 15 seeds); trails it on every seed when nominal or noisy</td></tr></table>
 </section>
 <section>
+  <h2>Regulation error by scenario</h2>
+  <figure><img src="assets/f_rmse.png" alt="RMSE by scenario for PID, LQR and the learned controller."><figcaption>100-state actuator, 15 seeds each. The learned controller is best only in the hot, worn scenario; LQR wins when nominal and when noisy.</figcaption></figure>
+</section>
+<section>
   <h2>Bugs we found in our own certifier</h2>
-  <p>A branch-and-bound driver that discarded unresolved boxes, and a non-monotone term enclosed by its endpoint values. Both are fixed and every reported radius was re-certified afterward.</p>
+  <p>A branch-and-bound driver that discarded unresolved boxes instead of reporting them, and a non-monotone term enclosed by its endpoint values. Both made the verifier look stronger than it was. Both are fixed, and every reported radius was re-certified afterward.</p>
 </section>
 <section>
   <h2>What this is not</h2>
-  <p>A numerical study, not hardware. The certificates hold on the searched regions at the tested wear levels, and the learned controller is not better than classical control in general: it wins in one regime and loses in the others.</p>
+  <p>A numerical study, not hardware. The certificates hold on the searched regions at the tested wear levels. The learned controller is not better than classical control in general: it wins in one regime and loses in the others, and the paper reports all of it.</p>
 </section>
 <section>
   <h2>Citation</h2>
@@ -80,6 +92,6 @@ footer a { color: var(--mute); }
 }</pre>
 </section>
 
-<footer>Every number is from the paper linked above and the repository's committed results.</footer>
+<footer>Every number is from the paper linked above and the repository's committed results (results_summary.csv).</footer>
 </div>
 </body></html>

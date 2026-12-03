@@ -1,536 +1,85 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Operator · the Index of Operations</title>
-<meta name="description" content="Operator is building the Index of Operations, the control layer for the machine age: one shape-based representation that monitors, models and controls real machines.">
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Certificates That Age With the Machine</title>
+<meta name="description" content="Learned controllers whose Lyapunov certificate is scheduled by temperature and wear, verified by interval branch-and-bound.">
 <style>
-  :root {
-    --bg: #f3f0eb;
-    --ink: #1a1a1a;
-    --muted: #6f6f6a;
-    --line: #d8d5cd;
-    --box: #ffffff;
-    --accent: #1a1a1a;
-    --serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
-    --mono: "SF Mono", "JetBrains Mono", "Menlo", "Consolas", "Liberation Mono", monospace;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
-  body {
-    background: var(--bg);
-    color: var(--ink);
-    font-family: var(--mono);
-    font-size: 15px;
-    line-height: 1.65;
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
-  }
-  .wrap { max-width: 760px; margin: 0 auto; padding: 64px 28px 120px; }
-
-  header { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; flex-wrap: wrap; margin-bottom: 44px; }
-  .wordmark { font-family: var(--serif); font-size: 40px; font-weight: 500; letter-spacing: -0.02em; line-height: 1; margin-bottom: 18px; }
-  .wordmark span { font-family: var(--mono); font-size: 13px; letter-spacing: 0.04em; color: var(--muted); margin-left: 10px; vertical-align: 6px; }
-  .badge { display: inline-flex; align-items: center; gap: 12px; border: 1px solid var(--ink); border-radius: 3px; background: var(--box); padding: 8px 14px; margin: 4px 0 22px; font-size: 12.5px; line-height: 1.4; }
-  .badge .mk { font-family: var(--serif); font-weight: 600; font-size: 19px; letter-spacing: -0.01em; border-right: 1px solid var(--line); padding-right: 12px; }
-  .badge .mk i { font-style: normal; color: var(--muted); font-weight: 500; }
-  .logo { display: block; width: 100%; max-width: 520px; height: auto; margin: 0 0 14px -13.4%;
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 26%, #000 74%, transparent), linear-gradient(to bottom, transparent, #000 28%, #000 72%, transparent);
-    mask-image: linear-gradient(to right, transparent, #000 26%, #000 74%, transparent), linear-gradient(to bottom, transparent, #000 28%, #000 72%, transparent);
-    -webkit-mask-composite: source-in; mask-composite: intersect; }
-  .brand { font-family: var(--serif); font-size: 34px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.1; }
-  nav { display: flex; gap: 20px; font-size: 13.5px; flex-wrap: wrap; }
-  nav a { color: var(--ink); text-decoration: none; padding-bottom: 3px; border-bottom: 1.5px solid transparent; transition: border-color .18s ease; }
-  nav a:hover, nav a.active { border-color: var(--ink); }
-
-  .intro { font-size: 15px; line-height: 1.7; max-width: 640px; margin-bottom: 8px; }
-  .intro .tagline { margin-bottom: 18px; }
-  .intro b { font-weight: 600; }
-  .intro a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
-  .affil { color: var(--muted); font-size: 13.5px; line-height: 1.7; margin-top: 20px; }
-  .affil a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
-
-  .sec-label {
-    font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted);
-    margin: 62px 0 8px; padding-bottom: 10px; border-bottom: 1px solid var(--line);
-  }
-  .sec-note { color: var(--muted); font-size: 12.5px; line-height: 1.6; margin: 0 0 14px; max-width: 620px; }
-  .theme { font-family: var(--serif); font-size: 17px; font-weight: 500; letter-spacing: -0.01em; margin: 30px 0 4px; }
-
-  .entry { display: grid; grid-template-columns: 14px 1fr; gap: 16px; padding: 18px 0; border-bottom: 1px solid var(--line); align-items: start; }
-  .entry:last-child { border-bottom: none; }
-  .dot { width: 6px; height: 6px; background: var(--ink); border-radius: 50%; margin-top: 9px; }
-  .entry.boxed { background: var(--box); border: 1px solid var(--ink); border-radius: 3px; padding: 18px 20px; margin: 10px 0; grid-template-columns: 1fr; gap: 6px; }
-  .entry.boxed .dot { display: none; }
-  .e-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; }
-  .e-title { font-weight: 600; font-size: 14.5px; letter-spacing: -0.005em; }
-  .e-title a { color: var(--ink); text-decoration: none; border-bottom: 1.5px solid transparent; transition: border-color .18s; }
-  .e-title a:hover { border-color: var(--ink); }
-  .e-meta { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
-  .e-body { color: var(--muted); font-size: 13.5px; line-height: 1.6; margin-top: 5px; }
-  .e-links { margin-top: 9px; display: flex; gap: 16px; flex-wrap: wrap; }
-  .e-links a { color: var(--ink); font-size: 12.5px; text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 1px; transition: border-color .18s; }
-  .e-links a:hover { border-color: var(--ink); }
-  .tag { display: inline-block; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 2px; padding: 1px 7px; margin-left: 4px; vertical-align: 1px; }
-  .tag.live { color: var(--ink); border-color: var(--ink); }
-  .tag.priv { color: var(--muted); border-color: var(--line); }
-
-  .pub { display: grid; grid-template-columns: 14px 1fr; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--line); align-items: start; }
-  .pub:last-child { border-bottom: none; }
-  .pub .num { font-size: 12px; color: var(--muted); margin-top: 3px; }
-  .pub-title { font-weight: 600; font-size: 14px; line-height: 1.45; }
-  .pub-venue { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
-
-  .contact { margin-top: 20px; font-size: 14px; line-height: 1.9; }
-  .contact a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
-  .contact .row { color: var(--muted); }
-  .contact .row b { color: var(--ink); font-weight: 600; font-variant: normal; }
-
-  footer { margin-top: 80px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
-
-
-  .intro .lede { font-family: var(--serif); font-size: 21px; line-height: 1.4; margin-bottom: 18px; letter-spacing: -0.01em; }
-  .theme { font-family: var(--serif); font-size: 16px; font-weight: 500; margin: 26px 0 2px; }
-  .ml { list-style: none; }
-  .ml li { display: grid; grid-template-columns: 1fr auto; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; line-height: 1.5; }
-  .ml li:last-child { border-bottom: none; }
-  .ml li .r { color: var(--muted); font-size: 12px; white-space: nowrap; }
-  .ml a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line); }
-  .ml a:hover { border-color: var(--ink); }
-  details.post { border-bottom: 1px solid var(--line); padding: 14px 0; }
-  details.post summary { cursor: pointer; list-style: none; font-family: var(--serif); font-size: 18px; line-height: 1.35; }
-  details.post summary::-webkit-details-marker { display: none; }
-  details.post summary::before { content: "+ "; font-family: var(--mono); font-size: 13px; color: var(--muted); }
-  details.post[open] summary::before { content: "\2212 "; }
-  details.post .dek { display: block; font-family: var(--mono); font-size: 12.5px; color: var(--muted); margin-top: 4px; }
-  details.post .body { margin-top: 14px; }
-  details.post .body p { font-size: 14px; line-height: 1.75; margin-bottom: 12px; max-width: 640px; }
-  details.post .body h2 { font-family: var(--serif); font-weight: 500; font-size: 18px; margin: 20px 0 8px; }
-  details.post .body blockquote { border-left: 2px solid var(--ink); padding-left: 14px; margin: 16px 0; font-family: var(--serif); font-size: 17px; line-height: 1.5; max-width: 600px; }
-  .go { display: inline-block; margin-top: 10px; font-size: 13px; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--ink); }
-  .orgs { color: var(--ink); }
-
-
-  .prose p { font-size: 14px; line-height: 1.78; margin-bottom: 14px; max-width: 660px; }
-  .prose h3 { font-family: var(--serif); font-weight: 500; font-size: 18px; margin: 26px 0 8px; letter-spacing: -0.01em; }
-  .prose ol { margin: 0 0 16px 20px; font-size: 14px; line-height: 1.75; max-width: 640px; }
-  .prose li { margin-bottom: 8px; }
-  .prose b { font-weight: 600; }
-  .eq { background: var(--box); border: 1px solid var(--line); border-radius: 3px; padding: 12px 14px; margin: 4px 0 12px; font-family: var(--mono); font-size: 13px; line-height: 1.7; overflow-x: auto; white-space: pre; }
-  .steps { list-style: none; margin-left: 0 !important; counter-reset: s; }
-  .steps li { counter-increment: s; position: relative; padding-left: 34px; }
-  .steps li::before { content: counter(s, decimal-leading-zero); position: absolute; left: 0; top: 1px; font-size: 12px; color: var(--muted); }
-  .entry.boxed .e-title { margin-bottom: 4px; }
-  .ml li b { font-weight: 600; }
-  .tablewrap { overflow-x: auto; }
-  table.nums { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0 10px; }
-  table.nums th { text-align: left; font-weight: 400; color: var(--muted); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--ink); }
-  table.nums td { padding: 10px 10px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.55; }
-  table.nums td:first-child { width: 30%; font-weight: 600; }
-  table.nums td:last-child { color: var(--muted); white-space: nowrap; font-size: 12px; }
-  table.nums b { font-weight: 600; }
-
-  @media (max-width: 560px) {
-    table.nums td:first-child { width: auto; }
-    .eq { font-size: 12px; }
-    .ml li { grid-template-columns: 1fr; gap: 2px; }
-    .intro .lede { font-size: 18px; }
-    .wrap { padding: 40px 20px 80px; }
-    .brand { font-size: 27px; }
-    header { margin-bottom: 34px; }
-    .e-meta { white-space: normal; }
-  }
-  .dot { width: auto; height: auto; background: none; border-radius: 0; margin-top: 0; color: var(--muted); }
-  .dot::before { content: "–"; }
-  .ml a, .prose a { color: var(--ink); }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } html { scroll-behavior: auto; } }
-</style>
-</head>
-<body>
+@font-face { font-family: Heros; src: url(assets/texgyreheros-regular.otf); }
+@font-face { font-family: Heros; font-weight: bold; src: url(assets/texgyreheros-bold.otf); }
+@font-face { font-family: Heros; font-style: italic; src: url(assets/texgyreheros-italic.otf); }
+:root { --ink:#111; --mute:#555; --line:#ddd; --soft:#f4f4f4; --bg:#fff; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family: Heros, Helvetica, Arial, sans-serif; line-height:1.6; font-size:16.5px; }
+.wrap { max-width: 900px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-left)); }
+header { text-align:center; padding: 56px 0 18px; }
+h1 { font-size: clamp(28px, 5vw, 42px); line-height:1.12; letter-spacing:-0.6px; margin:0 0 6px; }
+.sub { font-size: clamp(17px, 2.6vw, 22px); color:#333; margin:0 0 18px; }
+.authors { font-size: 17px; margin: 0; }
+.authors a { color: var(--ink); }
+.aff { color: var(--mute); font-size: 14.5px; margin: 4px 0 2px; }
+.venue { font-weight: bold; margin: 8px 0 18px; }
+.btns { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; }
+.btns a { background: var(--ink); color:#fff; text-decoration:none; padding: 8px 16px; border-radius: 999px; font-size: 14.5px; }
+.btns a.ghost { background: none; color: var(--ink); border: 1.5px solid var(--ink); }
+figure { margin: 26px 0; }
+figure img { width:100%; display:block; border-radius: 6px; border: 1px solid var(--line); }
+figcaption { font-size: 14px; color: var(--mute); margin-top: 8px; }
+section { padding: 26px 0; border-top: 1px solid var(--line); }
+h2 { font-size: 24px; margin: 0 0 12px; letter-spacing: -0.3px; }
+.stats { display:grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; margin: 18px 0; }
+.stat { background: var(--soft); border-radius: 8px; padding: 14px; text-align:center; }
+.stat b { display:block; font-size: 26px; line-height:1.1; }
+.stat span { display:block; font-size: 13px; color: var(--mute); margin-top: 4px; }
+.two { display:grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+table { width:100%; border-collapse:collapse; font-size:15px; }
+th { text-align:left; padding:6px 4px; border-bottom:1.5px solid #111; }
+td { padding:6px 4px; border-bottom:1px solid #ddd; vertical-align: top; }
+pre { background: var(--soft); padding: 14px; overflow-x:auto; font-size: 13px; border-radius: 6px; }
+code { font-size: 14px; }
+footer { color: var(--mute); font-size: 13px; padding: 26px 0 40px; border-top:1px solid var(--line); }
+footer a { color: var(--mute); }
+@media (max-width: 720px) { .stats { grid-template-columns: repeat(2, minmax(0,1fr)); } .two { grid-template-columns: 1fr; } }
+</style></head><body>
 <div class="wrap">
+<header>
+  <h1>Certificates That Age With the Machine</h1>
+  <p class="sub">Context-scheduled convex Lyapunov functions and sound interval branch-and-bound for neural control under degradation</p>
+  <p class="authors"><a href="https://sehajr-singhs.github.io/">Sehaj Randhir Singh</a></p>
+  <p class="aff">Queens High School for the Sciences at York College</p>
+  <p class="venue">Preprint, 2026</p>
+  <div class="btns"><a href="https://sehajr-singhs.github.io/papers/l4dc2027-certificates-that-age.pdf">Paper</a><a class="ghost" href="https://github.com/sehajr-singhs/operator">Code</a><a class="ghost" href="full.html">Full write-up</a></div>
+</header>
 
-  <div class="wordmark">Operator<span>the Index of Operations</span></div>
-  <div class="badge"><span class="mk">a16z <i>Alpha</i></span><span>Presented to the a16z Alpha Fellowship team, November 2026</span></div>
+<figure><img src="assets/f_l4dc.png" alt="Seed-by-seed results: 4 of 5, 1 of 5, 14 of 15 and 0 of 15."><figcaption>What held and what didn't, seed by seed. The convex certificate holds on the full searched region for 4 of 5 seeds at every wear level; the learned controller beats LQR only when the actuator is hot and worn.</figcaption></figure>
 
-  <header>
-    <nav>
-      <a href="#product" class="active">Product</a>
-      <a href="#evidence">Evidence</a>
-      <a href="#idea">Idea</a>
-      <a href="#certified">Certified control</a>
-      <a href="#limits">Limits</a>
-      <a href="#plan">Plan</a>
-      <a href="#writing">Writing</a>
-      <a href="#founder">Founder</a>
-      <a href="#code">Code</a>
-      <a href="../Sehaj-Randhir-Singh-CV.pdf" target="_blank" rel="noopener">CV</a>
-      <a href="../">Sehaj Randhir Singh</a>
-    </nav>
-  </header>
+<section>
+  <h2>Summary</h2>
+  <p>A controller commissioned on a fresh machine carries a stability argument for that machine only. As windings heat and bearings wear, the operating point drifts toward the actuator limit and a fixed design's certified region shrinks.</p>
+  <p>This work studies learned controllers whose Lyapunov certificate is convex in the regulated state and scheduled by the degradation coordinates, and verifies them with a vectorized interval branch-and-bound. Because wear is monotone, no strict Lyapunov function exists in the full state, so temperature and wear are treated as parameters of the certificate.</p>
+  <div class="stats"><div class="stat"><b>4 of 5</b><span>seeds certified at every wear level (2-state motor)</span></div><div class="stat"><b>15%</b><span>certified region lost by fixed and scheduled LQR</span></div><div class="stat"><b>14 of 15</b><span>seeds where it beats LQR, hot and worn</span></div><div class="stat"><b>2</b><span>soundness bugs found in our own certifier, fixed</span></div></div>
+</section>
 
-  <div class="intro">
-    <div class="lede">Machines don't run on numbers. They run on parts, and the parts draw a shape.</div>
-    <div class="tagline">
-      Operator is building the Index of Operations (IOO). It's an index of the physical parts every machine is made of, like motors, pumps, joints and thermal masses, connected at the points where they pass energy and force. Build a machine from that index and its telemetry stops being a pile of numbers and becomes a shape, and that one shape is used to monitor the machine, model its dynamics, predict where it's going and control it. Operator is a software company. The first product does the monitoring part on machines that are already installed, running on a computer the plant already has.
-    </div>
-    <div class="affil">Founder: Sehaj Randhir Singh &nbsp;·&nbsp; New York</div>
-  </div>
+<section>
+  <h2>Three studies</h2>
+  <table><tr><th>Study</th><th>Result</th></tr><tr><td>2-state DC motor, convex certificate</td><td>4 of 5 seeds certify the full searched region at every tested wear level; fixed and gain-scheduled LQR lose 15% of theirs; the fifth seed certifies nothing</td></tr><tr><td>2-state motor, switched certificate</td><td>certified everywhere for 1 of 5 seeds; the other 4 have real counterexamples, and a tuned PI loop beats it on every performance metric</td></tr><tr><td>100-state multi-rate actuator</td><td>beats nominal LQR on regulation error only when hot and worn (14 of 15 seeds); trails it on every seed when nominal or noisy</td></tr></table>
+</section>
+<section>
+  <h2>Bugs we found in our own certifier</h2>
+  <p>A branch-and-bound driver that discarded unresolved boxes, and a non-monotone term enclosed by its endpoint values. Both are fixed and every reported radius was re-certified afterward.</p>
+</section>
+<section>
+  <h2>What this is not</h2>
+  <p>A numerical study, not hardware. The certificates hold on the searched regions at the tested wear levels, and the learned controller is not better than classical control in general: it wins in one regime and loses in the others.</p>
+</section>
+<section>
+  <h2>Citation</h2>
+<pre>@misc{singh2026age,
+  title  = {Certificates That Age With the Machine: Context-Scheduled Convex Lyapunov Functions and Sound Interval Branch-and-Bound for Neural Control Under Degradation},
+  author = {Singh, Sehaj Randhir},
+  year   = {2026},
+  note   = {Preprint}
+}</pre>
+</section>
 
-  <!-- ================= PROBLEM ================= -->
-  <div class="sec-label" id="problem">The problem</div>
-  <div class="prose">
-    <p>AI is now limited by physical things: power, the grid, data centers, factories and robots. The machines doing that work are coupled systems, and almost all machine learning on them treats them as flat tables of sensor numbers or compresses them into a video-style latent. That causes the same four failures everywhere.</p>
-    <ol>
-      <li><b>No transfer.</b> A model trained on one motor, turbine or robot doesn't work on the next one, so every unit needs its own data.</li>
-      <li><b>Brittle to maintenance.</b> Recalibrate or swap a sensor and the features drift for reasons that have nothing to do with the machine's health.</li>
-      <li><b>Blind at the low level.</b> World models and vision-language-action policies treat fine-grained signal as noise, but machines fail at the low level first, as a small change in how two parts relate.</li>
-      <li><b>Monitoring and control don't talk.</b> One model watches, a separate controller acts, and they don't share a representation.</li>
-    </ol>
-    <p>Meanwhile the installed base, the motors, pumps, compressors, turbines and grid assets already running, will run for decades and almost none of it gets smarter after commissioning.</p>
-  </div>
-
-  <!-- ================= PRODUCT ================= -->
-  <div class="sec-label" id="product">The first product</div>
-  <div class="prose">
-    <p>It's software. It installs on an industrial PC or edge gateway next to a machine a plant already owns, reads the telemetry that machine already streams, and tells the operator which part is going wrong, at which connection, and how early. There are no new sensors and no hardware of ours to buy. Because it reads how parts relate instead of raw sensor levels, it keeps working after maintenance swaps or recalibrates a sensor, which is where most monitoring software quietly breaks, and one model carries across units of the same machine instead of being retrained for each.</p>
-    <p>The person I expect to buy it is the plant's reliability or maintenance manager, who owns unplanned downtime and already pays for condition-monitoring software out of the maintenance budget. What they're buying is earlier warning on real faults and fewer false alarms after maintenance.</p>
-    <p>The test I want to run with a first design partner is short. One machine, one install, thirty days, measured against the alarms the plant already has. If it flags a fault earlier than they do, or stays quiet through a maintenance event that sets theirs off, the value is sitting in their own logs.</p>
-    <p>What makes it a software business and not a consulting one is the index. Every machine it reads adds part models and connections to a shared library, so the next deployment on a similar machine is configuration instead of a new model. That's the wedge, and everything after it, controllers that survive a hardware swap and certified control for the grid under AI load, ships as more software on the same index.</p>
-  </div>
-
-  <!-- ================= EVIDENCE ================= -->
-  <div class="sec-label" id="evidence">Evidence so far</div>
-  <div class="tablewrap">
-  <table class="nums">
-    <thead><tr><th>Test</th><th>Result</th><th>Data</th></tr></thead>
-    <tbody>
-      <tr><td>ESA OPS-SAT, official 2,123-segment protocol</td><td>AUROC 0.911 → <b>0.951</b> over the published baseline, F1 0.744 → 0.848. The same number of plain statistics buys +0.010, so the gain is coupling.</td><td>real</td></tr>
-      <tr><td>Sensor recalibration, OPS-SAT</td><td>Slip 0.749 → <b>0.736</b>. Raw features 0.919 → 0.487. Domain-adversarial training drops 0.36.</td><td>real</td></tr>
-      <tr><td>Sensor recalibration, turbofan engines</td><td>Slip drop <b>0.0012</b> vs 0.310 for raw statistics. Domain-adversarial training drops 0.41.</td><td>real</td></tr>
-      <tr><td>Hexapod robot, 145,683 gaits, 154 joint-fault classes</td><td>Detection <b>0.990</b> vs 0.890 AUC. Localization macro-AUC <b>1.000</b>.</td><td>real</td></tr>
-      <tr><td>CruiseBench, all 9 subsets</td><td><b>1.78 ± 0.11</b> RMSE vs LSTM 6.17, GRU 2.02, TCN 2.52. Best on 6 of 9.</td><td>benchmark</td></tr>
-      <tr><td>Shape signatures across engine units</td><td><b>5.6×</b> more unit-invariant than raw means.</td><td>real</td></tr>
-      <tr><td>Hierarchical aircraft, 22 nodes</td><td>Zero-shot wing-to-wing <b>1.00</b> vs 0.42. Unseen fault types <b>0.99</b> vs 0.57.</td><td>simulation</td></tr>
-      <tr><td>Motor transfer</td><td>Zero-shot motor-family swap, <b>3.16</b> RMSE vs 7.23 for a flat MLP. Faults flagged with a median ~90 s lead.</td><td>simulation</td></tr>
-      <tr><td>Control</td><td>Frozen weights through a DC-to-AC motor swap, <b>0.0001</b> steady-state error vs 2.4% sag. <b>8.2×</b> lower tracking error under a 5× actuator fault, 11.4× lower steady-state error with noise. Healthy control bit-identical.</td><td>simulation</td></tr>
-      <tr><td>Generative shape model</td><td><b>90.2%</b> of generated shapes back out operating points inside the real healthy envelope.</td><td>shape model</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <div class="prose">
-    <p>The two OPS-SAT rows are different experiments, so their numbers don't compare with each other. The first adds slip to the published features on the official protocol. The second uses slip by itself, with no labels, to test one thing, which is whether the score survives recalibration. Before recalibration, raw statistics score higher than slip alone (0.919 vs 0.749). After it, raw statistics are a coin flip and slip hasn't moved. Where a spread is shown it's across runs, and the other rows don't have a spread reported yet.</p>
-  </div>
-
-  <!-- ================= MARKET ================= -->
-  <div class="sec-label" id="where">Where it goes first</div>
-  <ul class="ml">
-    <li><span><b>Retrofit monitoring for installed fleets</b>: rotating machinery, satellites, turbines, with no new sensors and no per-unit retraining</span><span class="r">wedge</span></li>
-    <li><span><b>Controllers that survive hardware swaps</b>: drives and actuators that adapt to a new motor or a worn part without retraining</span><span class="r">next</span></li>
-    <li><span><b>The grid under AI load</b>: data centers, batteries and grid assets as flexible, controllable, certified loads</span><span class="r">next</span></li>
-    <li><span><b>Robotics</b>: the low-level world model under robot policies, so they transfer across bodies</span><span class="r">long term</span></li>
-  </ul>
-
-  <!-- ================= IDEA ================= -->
-  <div class="sec-label" id="idea">The idea</div>
-  <div class="prose">
-    <p>At any instant a running machine is one point in a space with an axis for every variable it has, currents, torques, temperatures, pressures, positions. As it runs, the point moves. It can't go anywhere it wants, because its parts are physically coupled and energy that leaves one part has to arrive at the next. So the point traces a trajectory on a curved surface inside that space, a manifold, and that surface is the machine. IOO is built to read that surface directly.</p>
-    <p>IOO has two halves that form one object.</p>
-    <div class="entry boxed">
-      <div class="e-title">The Index of Operations, the state</div>
-      <div class="e-body">Every variable of the machine, from microsecond motor current to slow thermal drift to the position of an arm, sits on one coordinate sheet, the great state vector Ψ. It's multi-scale, so fast local physics and slow whole-machine behavior live side by side, and it carries a slow drift coordinate so long-term wear is never thrown away.</div>
-    </div>
-    <div class="entry boxed">
-      <div class="e-title">The Index of Operators, the dynamics</div>
-      <div class="e-body">A catalog of physical operator classes (DC motor, pump, thermal mass, actuator, joint). Each class has its own local geometry, a physical operating envelope, and ports where it trades energy, mass, heat or force. A machine is a composition of operators glued at their ports, written as one sparse block-diagonal matrix: each block is an operator's own dynamics, and the off-diagonal coupling fields are the interfaces. A class of machines is just a different arrangement from the same index.</div>
-    </div>
-    <div class="entry boxed">
-      <div class="e-title">The Time-Series Operator, the engine &nbsp;<a href="https://github.com/sehajr-singhs/time-series-operator" target="_blank" rel="noopener" style="font-weight:400;font-size:12.5px;color:var(--muted);">code</a></div>
-      <div class="e-body">The TSO is what reads, predicts and acts on the index. It reconstructs phase space from raw signals with delay embedding, lifts nonlinear dynamics into a space where they evolve linearly (the Koopman operator, fit with dynamic mode decomposition and a learned deep-Koopman autoencoder), learns the vector field the state flows along, and watches a data-driven Lyapunov exponent for tipping points.</div>
-    </div>
-  </div>
-
-
-  <!-- ================= WHOLE PICTURE ================= -->
-  <div class="sec-label" id="whole">The whole picture</div>
-  <div class="prose">
-    <p>This is the full version of the idea. The monitoring product is the first slice of it.</p>
-    <h3>Every variable is an axis</h3>
-    <p>Picture a room with one axis for every variable a machine has. Not three axes, thousands. One axis is the angle of a joint, the next is the current in the motor driving it, the next is the temperature of the copper in that motor's winding, the next is the pressure in a cooling line. Read every sensor at one instant and you get one point in that room. Run the machine and the point moves.</p>
-    <h3>Every part gets its own fiber</h3>
-    <p>A motor isn't one block of numbers. Each stator tooth, each winding, each wire, each bearing and the housing around them has its own small set of variables, electrical, thermal, mechanical and vibration, pinned to where that part physically sits. In math terms it's a fiber bundle. The base is real space and time (x, y, z, t), and every point on the machine carries a fiber of its own local physics. Parts stack into a motor, motors stack into a robot, robots stack into a line. It's a graph of graphs, and every level is read the same way.</p>
-    <h3>Physics carves the shape</h3>
-    <p>The point can't go anywhere it wants. If the current spikes, the winding has to heat up by Joule's law. Energy that leaves one part has to show up in the next. Those couplings force the point onto a thin, curved surface inside the room, and over time a healthy machine traces out a blob there that's its own. That shape is the representation. A network plugs into the shape instead of ingesting every raw channel, and it understands the machine through how its parts move together.</p>
-    <h3>Barriers keep the shape honest</h3>
-    <p>Lyapunov barriers live in that same space. They mark where the shape is allowed to go, and any command that would push it the wrong way, toward a winding that's about to overheat or a joint that's about to slip, gets rejected before it reaches the hardware. When the machine does something the model didn't expect, the shape creases there, and the index adds an axis only at that crease. The model grows where the machine surprises it and nowhere else.</p>
-    <h3>Two loops, one body</h3>
-    <p>Give a robot a task like "fix this bike" and a language model still does the reasoning: what a bike is, which bolt is loose, which wrench to grab. That's the slow loop. It doesn't drive the fingers. It sets targets in the shape, and IOO runs the fast loop, the grip, the torque on the bolt, the slip at the contact. Because the robot indexes its own body as operators, the same system works on a body nobody trained it on. Put two rounded stubs in front of a keyboard and it treats typing as geometry. One stub covers three keys, so it tilts until the contact patch covers one, feels for slip and corrects.</p>
-    <p>Most of this section is the plan, not the result. What's built and measured is in the evidence table above, and what isn't is in the limits below.</p>
-  </div>
-
-  <!-- ================= MATH ================= -->
-  <div class="sec-label" id="math">The core equations</div>
-  <div class="prose">
-    <h3>1. Sensation: the state on one sheet</h3>
-    <pre class="eq">Ψ(t) = [ x_drift(t) ; ψ_1(t) ; ψ_2(t) ; … ; ψ_macro(t) ]  ∈ ℝ^N(t)</pre>
-    <p>x_drift tracks slow wear and absolute level. Each ψ_i is one operator's local state. N(t) can grow, because when a genuine new interaction shows up the index adds an axis for it.</p>
-
-    <h3>2. Dynamics: a sparse block operator</h3>
-    <pre class="eq">A = blockdiag( K_drift, K_1, K_2, …, K_macro )  +  C          Ψ(t+1) = A Ψ(t) + B u(t)</pre>
-    <p>Each K_i is a Koopman transition matrix for one operator, learned from data and kept sparse by sequentially thresholded least squares. C holds the couplings at the interfaces. Zero blocks are skipped entirely, so a robot's left foot never computes against its right ear, which is what makes the model small enough to run at the edge.</p>
-
-    <h3>3. Monitoring: conservation slip at each interface</h3>
-    <pre class="eq">slip = ⟨ |K₀·u − a| / max( K₀·|u| , |a| ) ⟩        u = command in,  a = measurement out</pre>
-    <p>A healthy interface conserves what crosses it. When a bearing wears or an actuator weakens, the boundary stops conserving and slip rises. Because slip is normalized by magnitude, any per-channel rescale or offset of a sensor cancels exactly (checked numerically to 1e-14). That's invariance by construction, not invariance an optimizer has to learn.</p>
-
-    <h3>4. Prediction and control, with a stability shield</h3>
-    <pre class="eq">Ψ(t+τ) = exp(A·τ) Ψ(t)
-
-u*(t) = B† ( Ψ_target − A Ψ(t) )      subject to   V(Ψ(t+1)) − V(Ψ(t)) ≤ 0</pre>
-    <p>Because the dynamics are linear in the lifted space, the future is one matrix exponential instead of a long rollout, and the control move is one pseudoinverse (or a short model predictive control problem) instead of an iterative search. V is a learned Lyapunov function that rejects any command that would let the system's energy grow, the same certified-Lyapunov machinery from my NeurIPS workshop paper. Adaptation is gated by slip, so it only turns on at the interface that stopped conserving.</p>
-  </div>
-
-  <!-- ================= ARCHITECTURE ================= -->
-  <div class="sec-label" id="architecture">How it runs, end to end</div>
-  <div class="prose">
-    <ol class="steps">
-      <li><b>Multi-rate ingestion.</b> Telemetry streams in on asynchronous clocks, so fast electrical loops can run many times before syncing with slow thermal and mechanical layers.</li>
-      <li><b>Operator compilation.</b> Channels are assigned to operator classes from the index, each operator gets a Riemannian metric from its block of the telemetry covariance, and operators are glued at their ports into one graph. Coupling structure can also be discovered from data with a non-parametric conditional mutual information test.</li>
-      <li><b>Invariant projection.</b> Each interface is read as conservation slip and each operator as a recalibration-free shape signature, with the slow drift coordinate kept alongside so wear stays visible.</li>
-      <li><b>Lifting and adaptive basis.</b> The TSO lifts the dynamics into Koopman coordinates, prunes dead terms, and adds a new basis term only when the residual is genuinely large, so the model grows where the machine is surprising and nowhere else.</li>
-      <li><b>Readout.</b> A message-passing network reads the graph hierarchically, components into subsystems into the whole machine. Each node can be a fiber bundle with separate structural, fluid, thermal and electrical subspaces, and persistent homology adds topological features at readout.</li>
-      <li><b>Certified action.</b> Slip-gated model predictive control on the lifted model, filtered by the Lyapunov shield, with human-readable alerts that say which subsystem and which interface.</li>
-    </ol>
-  </div>
-
-  <!-- ================= WHAT IT DOES ================= -->
-  <div class="sec-label" id="does">What it does</div>
-  <ul class="ml">
-    <li><span><b>Monitor</b>: detect faults from coupling, before raw signals move</span><span class="r">built</span></li>
-    <li><span><b>Localize</b>: name the interface and joint that broke</span><span class="r">built</span></li>
-    <li><span><b>Survive maintenance</b>: hold accuracy through sensor recalibration</span><span class="r">built</span></li>
-    <li><span><b>Transfer</b>: carry one model across units and across machine variants</span><span class="r">built, simulation and real data</span></li>
-    <li><span><b>Forecast</b>: predict trajectories and remaining useful life</span><span class="r">built</span></li>
-    <li><span><b>Control</b>: slip-gated adaptive control with frozen weights across hardware swaps</span><span class="r">simulation</span></li>
-    <li><span><b>Generate</b>: sample a valid healthy shape and read off the physics it implies</span><span class="r">built</span></li>
-    <li><span><b>Explain</b>: plain-language alerts tied to a subsystem and interface</span><span class="r">built</span></li>
-  </ul>
-
-  <!-- ================= TWO DIRECTIONS ================= -->
-  <div class="sec-label" id="directions">Two directions from one index</div>
-  <div class="entry boxed">
-    <div class="e-title">Go deep: a world action model of machines</div>
-    <div class="e-body">Stack the index hierarchically and attach it to space and time, with macro coordinates as the base and each point carrying a fiber of local physics. A visual front-end (3D Gaussian splatting or a Fourier neural operator) turns camera input into geometry on the same sheet, and a language layer turns goals into boundary constraints on the state. A fast geometric loop handles reflexes while a slower semantic loop plans. Because a robot indexes its own body as operators, a new body is a new shape, not a new dataset. Give it two rounded stubs instead of hands at a keyboard and it treats typing as geometry: tilt until the contact patch covers one key, feel for slip, correct.</div>
-  </div>
-  <div class="entry boxed">
-    <div class="e-title">Go small: fewer parameters, less data, at the edge</div>
-    <div class="e-body">The physics prior does the work data would otherwise do. Graphs of tens of nodes, sparse block matrices that skip zeros, CPU-sized models that run on the machine itself on the telemetry it already streams. The long-term target is a split runtime, with global assembly on GPUs and microsecond operator loops on reconfigurable hardware.</div>
-  </div>
-
-
-  <!-- ================= CERTIFIED CONTROL ================= -->
-  <div class="sec-label" id="certified">Certified control under wear</div>
-  <div class="entry boxed">
-    <div class="e-head"><div class="e-title"><a href="Singh-L4DC-2027-Certificates-That-Age.pdf" target="_blank" rel="noopener">Certificates That Age With the Machine</a> <span class="tag">under review</span></div><div class="e-meta">L4DC 2027</div></div>
-    <div class="e-body">The control half of Operator, as a paper. A stability proof written for a fresh motor stops holding as the windings heat and the bearings wear, so here the Lyapunov certificate takes temperature and wear as inputs and a sound interval branch-and-bound checks it at every wear level. On a saturated DC motor, four of five trained seeds certify the full searched region at every tested wear level, while fixed and gain-scheduled LQR lose 15% of theirs. The fifth seed certifies nothing, a switched variant mostly fails and loses to a tuned PI loop, and on a 100-state actuator the learned controller only wins in the hot, worn case. The paper also reports two soundness bugs I found in my own certifier and re-certifies everything after fixing them.</div>
-    <div class="e-links"><a href="Singh-L4DC-2027-Certificates-That-Age.pdf" target="_blank" rel="noopener">Paper &rarr;</a><a href="certified-control.html">The original project page &rarr;</a><a href="https://github.com/sehajr-singhs/operator" target="_blank" rel="noopener">Code &rarr;</a></div>
-  </div>
-
-  <!-- ================= FLYWHEEL ================= -->
-  <div class="sec-label" id="flywheel">The flywheel</div>
-  <div class="prose">
-    <p>Most of physical AI is betting on collecting more hours of data. Operator bets on reuse. Every machine IOO reads adds operators and interfaces to the index, and every new machine built from known operators starts with a prior instead of an empty model. More machines make the index better, and a better index makes the next machine cheaper to bring on. Over time the operator catalog and interface registry become an open standard, with bridges to ROS 2, MQTT and Protobuf and shared fault-injection benchmarks, so the index becomes the way machines describe themselves.</p>
-  </div>
-
-  <!-- ================= LIMITS ================= -->
-  <div class="sec-label" id="limits">What it doesn't do yet, and the fix</div>
-  <ul class="ml">
-    <li><span><b>Control is simulation-only.</b> Fix: one frozen controller across a physical actuator swap on a bench motor and a robot joint.</span><span class="r">next 30 days</span></li>
-    <li><span><b>No stability certificate on the slip gate yet.</b> Fix: an ISS / Lyapunov bound on slip-gated control under bounded gain error, with the CROWN tools I already use.</span><span class="r">next 60 days</span></li>
-    <li><span><b>Operators are hand-built</b>, mostly rotating machinery. Fix: learn operators from data with extended DMD and residual basis selection.</span><span class="r">next 90 days</span></li>
-    <li><span><b>Shape is blind to slow level drift</b>, which is real wear. Fix: the dual-scale state, a slow drift coordinate carried next to the invariant shape.</span><span class="r">designed</span></li>
-    <li><span><b>The adaptive basis grew 94× in 140 steps</b> on a motor test. Fix: a noise-adaptive threshold (relative ε around 0.15 to 0.2) so it only grows on genuine anomalies.</span><span class="r">designed</span></li>
-    <li><span><b>On a nearly linear motor, plain least squares tied the Koopman lift</b> (6.26 vs 6.39 RMSE). Fix: fall back to linear blocks where the machine is linear and spend lift only where it isn't.</span><span class="r">designed</span></li>
-    <li><span><b>At 9 channels a graph network adds nothing</b> over feature stacking. Fix: scale down to plain stacking for sparse assets, so the operator is the product and the GNN is one readout.</span><span class="r">designed</span></li>
-    <li><span><b>At full data, flexible sequence models catch up.</b> Fix: grow the coupling fields and basis with data, so the prior wins at low data and the model keeps scaling at high data.</span><span class="r">research</span></li>
-    <li><span><b>Ten-minute SCADA averages defeat everything</b>, IOO included. That's the edge of where it applies: it needs dynamics-rate telemetry.</span><span class="r">scope</span></li>
-  </ul>
-
-  <!-- ================= ROADMAP ================= -->
-  <div class="sec-label" id="roadmap">The build: 15 components in four layers</div>
-  <div class="theme">I. Sensory compiler</div>
-  <ul class="ml">
-    <li><span>1. Asynchronous multi-clock ingestion pipeline</span><span class="r">planned</span></li>
-    <li><span>2. Geometric vision front-end (3D Gaussian splatting / Fourier neural operator)</span><span class="r">planned, deep path</span></li>
-    <li><span>3. Great state vector multiplexer with the slow drift coordinate</span><span class="r">prototype</span></li>
-    <li><span>4. Non-parametric conditional mutual information topology builder</span><span class="r">built</span></li>
-  </ul>
-  <div class="theme">II. Operator engine</div>
-  <ul class="ml">
-    <li><span>5. Extended DMD / Koopman lift (exact DMD, Fourier lift, deep Koopman)</span><span class="r">built</span></li>
-    <li><span>6. Residual basis selector that grows the lift where error is real</span><span class="r">prototype</span></li>
-    <li><span>7. Active causal probe and Jacobian estimator</span><span class="r">planned</span></li>
-    <li><span>8. Sparse pruner (STLSQ, 67 to 94% zeros in K)</span><span class="r">built</span></li>
-  </ul>
-  <div class="theme">III. Simulation and learning</div>
-  <ul class="ml">
-    <li><span>9. Stochastic simulation sandbox (Itô SDEs) for internal stress tests</span><span class="r">planned</span></li>
-    <li><span>10. Model-based actor-critic inside the lifted model</span><span class="r">planned</span></li>
-    <li><span>11. Goal compiler that turns language goals into constraints on Ψ</span><span class="r">planned, deep path</span></li>
-  </ul>
-  <div class="theme">IV. Certified control</div>
-  <ul class="ml">
-    <li><span>12. Neural Lyapunov solver with certified training through CROWN</span><span class="r">built</span></li>
-    <li><span>13. Passivity-based coupling filter on C</span><span class="r">planned</span></li>
-    <li><span>14. One-step pseudoinverse and slip-gated MPC resolver</span><span class="r">simulation</span></li>
-    <li><span>15. Edge compiler, GPU assembly to microsecond loops on reconfigurable hardware</span><span class="r">planned</span></li>
-  </ul>
-
-  <!-- ================= PLAN ================= -->
-  <div class="sec-label" id="plan">The plan</div>
-  <div class="entry">
-    <div class="dot"></div>
-    <div>
-      <div class="e-head"><div class="e-title">Days 0 to 30: hardware</div><div class="e-meta">Jan</div></div>
-      <div class="e-body">Bench rig with two motors and a robot joint. One frozen IOO controller across a physical actuator swap, measured against a tuned baseline.</div>
-    </div>
-  </div>
-  <div class="entry">
-    <div class="dot"></div>
-    <div>
-      <div class="e-head"><div class="e-title">Days 30 to 60: proof</div><div class="e-meta">Feb</div></div>
-      <div class="e-body">Stability certificate for slip-gated control. Dual-scale drift coordinate and adaptive basis threshold merged into the core.</div>
-    </div>
-  </div>
-  <div class="entry">
-    <div class="dot"></div>
-    <div>
-      <div class="e-head"><div class="e-title">Days 60 to 90: two machines, one graph</div><div class="e-meta">Mar</div></div>
-      <div class="e-body">A pump and a motor in one IOO graph, first learned operators, and a first design partner running retrofit monitoring on installed equipment.</div>
-    </div>
-  </div>
-  <div class="entry">
-    <div class="dot"></div>
-    <div>
-      <div class="e-head"><div class="e-title">Months 4 to 12: the index grows</div><div class="e-meta">2027</div></div>
-      <div class="e-body">Edge runtime, operator learning at scale, pilots on grid and data-center power assets, the open interface registry, and the first deep-path experiments on a robot.</div>
-    </div>
-  </div>
-
-
-  <!-- ================= WRITING ================= -->
-  <div class="sec-label" id="writing">Writing</div>
-  <div class="sec-note">Random short essays on the idea.</div>
-  <details class="post" id="what-world-models-throw-away">
-    <summary>What world models throw away<span class="dek">Oct 2026 &nbsp;·&nbsp; Machines break at the low level first. A model that predicts in a compressed latent can't see it coming.</span></summary>
-    <div class="body">
-<p>I think the deepest unsolved problem in physical AI is representation. Not scale, not compute. How do you take continuous sensor data off a real machine and put it into a mathematical space that keeps the physics?</p>
-<p>The best world models right now answer that with compression. They encode the scene into a smaller latent, predict how the latent moves, and treat the fine detail as noise. For a lot of the world that's the right call. If you want to know where a thrown ball lands, you don't need the stitching on the ball.</p>
-<p>Machines are different, because machines break at exactly the level compression throws away. A bearing starts to wear. A winding runs a few degrees hot. A joint picks up a little backlash. None of that changes the big picture at first. What changes is how two parts relate, a small break in the energy that should pass cleanly from one to the next. By the time it shows up at the macro level it's not a warning anymore, it's a failure.</p>
-<blockquote>A model that predicts in a compressed latent can't see the fault coming, because the fault lives in what it compressed.</blockquote>
-<h2>Keep the low level, on its own axes</h2>
-<p>So I went the other way. The Index of Operations doesn't squash a machine into one latent. It splits it into the physical operators it's made of, gives each one its own axes, and joins them where they trade energy, mass, heat or force. Then it watches whether each joint keeps conserving what flows across it.</p>
-<p>The payoff shows up in the most boring test there is. On ESA's OPS-SAT satellite telemetry, recalibrate the sensors and a detector on raw features drops from 0.919 to 0.487 AUROC. That's a coin flip, for a change that has nothing to do with the satellite's health. Reading conservation at the joints, it goes 0.749 to 0.736. The machine didn't change, so the representation didn't either.</p>
-<h2>A robot with no hands</h2>
-<p>There's a thought experiment I keep coming back to. Put a robot with two rounded stubs for arms in front of a keyboard and tell it to type. A policy trained on video of human hands has nothing to copy, because nothing in its data looks like its body. A model that indexes its own body as operators can treat it as geometry. The stub covers three keys, so tilt until the contact patch covers one, feel for slip where it touches, correct. A new body is a new shape from the same index, not a new dataset.</p>
-<p>IOO can't do that yet. The control results are in simulation and I still build each operator by hand. But I'm pretty sure about the direction. The world models that end up running real machines won't be the ones that watched the most video. They'll be the ones that know what the machine is made of.</p>
-    </div>
-  </details>
-  <details class="post" id="order-matters">
-    <summary>Order matters<span class="dek">Sep 2026 &nbsp;·&nbsp; A child wires itself before anyone teaches it anything. I think machines should too.</span></summary>
-    <div class="body">
-<p>AlphaZero got good at chess, shogi and Go by playing itself. Nobody handed it openings or human games. It had the rules and a huge number of games against its own last version, and that was enough to beat programs built on decades of human knowledge.</p>
-<p>I had a dream about this, which sounds dumb, but it stuck. The dream was about both ways of learning at once. One is the AlphaZero way, where the agent trains inside its own environment. The other is the way school works, where someone who already knows hands you the knowledge and you parse it. I wrote it down that afternoon, and the part I kept was two words. Order matters.</p>
-<h2>Wire first, then read</h2>
-<p>A child doesn't start with a textbook. A child spends years knocking things over, and by the time anyone explains gravity, the body already knows it. The explanation lands because there's something there for it to land on. Flip the order and you get a kid who can recite the formula and can't catch a ball.</p>
-<p>A lot of the AI I see for physical machines has the order flipped. It reads first. It takes in a big pile of other people's data and hopes the wiring shows up somewhere inside. Sometimes it does. But a machine has a body, and the body has rules, so there's a lot to learn from the rules before reading anything.</p>
-<blockquote>Learn the body first. Then the knowledge has somewhere to go.</blockquote>
-<h2>What that means for what I'm building</h2>
-<p>The Index of Operations is my try at the wiring step. A motor is a motor before it's a dataset. If the model starts from the parts and how they pass energy to each other, it can learn inside itself first, the way AlphaZero did with the rules of the game. The operator's input and the outside knowledge come second, and they have something to attach to.</p>
-<p>I haven't built the self-training part yet, and I still build each operator by hand. But I think the order is right. The models that end up running real machines will have played against their own physics for a long time before anyone told them anything.</p>
-    </div>
-  </details>
-  <details class="post" id="one-shape-monitor-to-control">
-    <summary>One shape, from monitoring to control<span class="dek">Sep 2026 &nbsp;·&nbsp; The signal that tells you something's wrong should be the same one that fixes it.</span></summary>
-    <div class="body">
-<p>Most industrial AI stacks are split down the middle. One model watches the machine and raises alarms. A separate controller runs the machine, usually tuned once at commissioning. They don't share a representation, so when the monitor sees something, a human has to translate it into what the controller should do. That translation is slow, and on the grid or a production line slow is expensive.</p>
-<p>I wanted one object that does both. In the Index of Operations, the thing that detects a fault is the conservation slip at an interface between two operators. A healthy interface conserves what crosses it, and a failing one stops. That slip is also exactly what a controller needs to know, which part is misbehaving and by how much.</p>
-<h2>Close the loop with the same signal</h2>
-<p>So I used it as a gate. The controller runs model predictive control on the IOO graph, and adaptation only turns on at an interface whose slip says it stopped conserving. In simulation, with a 5× drop in actuator gain, slip-gated control had 8.2× lower tracking error than the same controller without the gate. With dropouts and sensor noise thrown in, steady-state error was 11.4× lower.</p>
-<p>The part I like most is what happens when nothing's wrong. The gate never opens, so healthy control is bit-identical to the plain controller. Adaptation costs nothing where it isn't needed, and that's the property you need before anyone lets a learned component near real hardware.</p>
-<blockquote>Monitoring and control aren't two products. They're two readings of the same shape.</blockquote>
-<h2>Where it has to go next</h2>
-<p>All of this is still simulation, a motor and a flywheel on a two-node graph, and there's no stability certificate yet tying the gate to closed-loop robustness. That second gap is the one I'm most equipped to close, because it's the same Lyapunov machinery from my work on certified grid controllers. The first gap closes on a bench, with one frozen controller across a physical actuator swap. That's the next 90 days.</p>
-    </div>
-  </details>
-  <details class="post" id="built-not-learned">
-    <summary>Invariance you build, not invariance you learn<span class="dek">Aug 2026 &nbsp;·&nbsp; Why I stopped asking optimizers to discover physics I already know.</span></summary>
-    <div class="body">
-<p>There's a habit in machine learning I used to have too. You want a model that doesn't care about something, like which sensor it's reading or how that sensor was calibrated, so you add a loss term and hope the optimizer learns not to care. Domain-adversarial training is the cleanest version of this. Train the features so a second network can't tell the domains apart, and in theory the features become invariant.</p>
-<p>In practice it holds up in the lab and falls apart in the field. I ran it on the same recalibration test I use for everything. Given labels and target-domain data, a domain-adversarial network scored 0.983 in-domain on turbofan engines and then dropped 0.41 AUROC once the sensors were rescaled. On satellite telemetry it dropped 0.36. It learned the invariance on the data it saw, and the field gave it data it hadn't seen.</p>
-<h2>Put it in the representation</h2>
-<p>The thing is, I already know the invariance I want. Recalibrating a sensor multiplies and shifts one channel. It doesn't change the machine. So instead of asking the optimizer to discover that, I built it into what the model reads. IOO measures how much each physical interface stops conserving, normalized by magnitude, and under that normalization any per-channel rescale cancels exactly. I checked it numerically to 1e-14, and it's provable, not just observed.</p>
-<p>Same test, same drift. IOO's slip went from 0.749 to 0.736 on satellites, and the drop on engines was 0.0012.</p>
-<blockquote>The optimizer can't recover what the representation never lost.</blockquote>
-<h2>The catch, and why it's a feature</h2>
-<p>Invariance has a cost, and I'd rather say it than have someone find it. The property that makes the shape immune to recalibration also makes it blind to slow level drift, and slow level drift is what real wear looks like. Raw statistics catch that and shape doesn't, so the two are complements, not rivals. That's fine with me, because it tells me exactly what each piece is for.</p>
-<p>The bigger lesson is about where physics should live. If you know a symmetry, don't spend data teaching it. Build it in, and spend the data on what you don't know yet.</p>
-    </div>
-  </details>
-  <details class="post" id="retrofit-the-machine-age">
-    <summary>Retrofit the machine age<span class="dek">Feb 2026 &nbsp;·&nbsp; The biggest market for physical AI is the machines that already exist.</span></summary>
-    <div class="body">
-<p>When people say physical AI they usually mean new things, humanoids and robotaxis and dark factories. Those matter. But most of the machines that will exist in 2035 are already installed today. Motors, pumps, compressors, turbines, transformers. They'll run for decades, and almost none of them get any smarter after the day they're commissioned.</p>
-<p>Not by inventing new motors, but by getting existing systems to understand themselves. I wrote some version of that line in my notes a long time ago, and it's still the most underrated opportunity I know.</p>
-<h2>Why most AI can't retrofit</h2>
-<p>Retrofitting is hostile to the way most models are built. Every unit is a little different, so a model trained on one doesn't transfer to the next. Sensors get swapped and recalibrated, so features drift for reasons that have nothing to do with health. And there's no labeled failure data, because the whole point is that failures are rare. A model that needs millions of examples per machine never pays for itself on a pump.</p>
-<h2>Why shape can</h2>
-<p>IOO works on the telemetry machines already stream, and it reads relationships instead of raw levels, so it doesn't care which sensor brand is on the shaft. The models are graphs of tens of nodes, so they run on a CPU next to the machine. And it doesn't start from zero. A pump and a motor share operators, so the index that learned one already knows a lot about the other.</p>
-<p>That's the flywheel. Every machine IOO reads adds operators and interfaces to the index, and every new machine built from known operators starts with a prior instead of an empty model. The data flywheel in most of physical AI runs on more hours of video. This one runs on structure.</p>
-<h2>What's not done</h2>
-<p>Right now I hand-build each operator and the catalog is mostly rotating machinery, so the honest claim is a method that works across satellites, engines, a hexapod and a cruise benchmark, not yet a catalog that covers a factory. Learning operators from data is the step that turns this from a method into a company. That's what I'm building next.</p>
-    </div>
-  </details>
-
-  <!-- ================= WHY ================= -->
-  <div class="sec-label" id="founder">The founder</div>
-  <div class="prose">
-    <p>I'm Sehaj Randhir Singh, a junior at Queens High School for the Sciences in New York. My dad has been a grid operating engineer for 35 years, so the first machine I learned to think about was the biggest one there is, and what stuck with me was how much of it runs on controllers that were tuned once at commissioning and never touched again while the hardware aged under them.</p>
-    <p>That's where Operator started. In February 2026 I wrote a <a href="https://github.com/sehajr-singhs/ELECTRIC_ADAPTION" target="_blank" rel="noopener">whitepaper on machines that adapt as they age</a>, and then I spent the year learning what it takes to trust a learned controller, working with Prof. Wenqi Cui at NYU Tandon on stability proofs for learned grid controllers. That <a href="https://openreview.net/forum?id=iAKq71lqO6" target="_blank" rel="noopener">paper</a>, with me as first author, was accepted at the Tackling Climate Change with ML workshop at NeurIPS 2026. The Index of Operations is what came out of putting those two things together, and I built it solo. I build in software first. The engine, the training loop that puts a verifier inside it and the benchmarks are all code, and five of the repositories are public below. I also intern on data-center grid infrastructure, which is where I see the load this has to hold up under. In November 2026 I presented Operator to the a16z Alpha Fellowship team.</p>
-    <p>The name comes from what the index is made of. Every part of a machine is an operator, something that takes energy in one form and hands it on in another, and a machine is just the way its operators are wired together.</p>
-  </div>
-
-  <!-- ================= CODE ================= -->
-  <div class="sec-label" id="code">Code</div>
-  <ul class="ml">
-    <li><span><a href="https://github.com/sehajr-singhs/time-series-operator" target="_blank" rel="noopener">Time-Series Operator</a>, the engine that reads and predicts on the index</span><span class="r">public</span></li>
-    <li><span><a href="https://github.com/sehajr-singhs/operating-atlas" target="_blank" rel="noopener">Operating Atlas</a>, recalibration-invariant shapes of machine operation</span><span class="r">public</span></li>
-    <li><span><a href="https://github.com/sehajr-singhs/certified-training-lyapunov" target="_blank" rel="noopener">Certified training for neural Lyapunov functions</a>, the stability shield</span><span class="r">public</span></li>
-    <li><span><a href="https://github.com/sehajr-singhs/operator" target="_blank" rel="noopener">Certified control under wear</a>, the controller and certifier behind the L4DC paper</span><span class="r">public</span></li>
-    <li><span><a href="https://github.com/sehajr-singhs/ELECTRIC_ADAPTION" target="_blank" rel="noopener">Electric Adaption</a>, the whitepaper that started it</span><span class="r">public</span></li>
-  </ul>
-  <div class="prose">
-    <p>The core IOO experiments regenerate from saved records with one command. The IOO core and its result files are private for now. <a href="mailto:sehajrsinghs@gmail.com">Email me</a> and I'll send the files behind any number on this page.</p>
-  </div>
-
-  <footer>
-    Operator · the Index of Operations &nbsp;·&nbsp; <a href="../" style="color:var(--muted)">Sehaj Randhir Singh</a> &nbsp;·&nbsp; <a href="../Sehaj-Randhir-Singh-CV.pdf" style="color:var(--muted)">CV</a>
-  </footer>
-
-
+<footer>Every number is from the paper linked above and the repository's committed results.</footer>
 </div>
-
-<script>
-  const links = document.querySelectorAll('nav a[href^="#"]');
-  const map = [...links].map(a => ({ a, el: document.querySelector(a.getAttribute('href')) })).filter(x => x.el);
-  const onScroll = () => {
-    let cur = map[0];
-    for (const m of map) { if (m.el.getBoundingClientRect().top <= 120) cur = m; }
-    links.forEach(l => l.classList.remove('active'));
-    if (cur) cur.a.classList.add('active');
-  };
-  window.addEventListener('scroll', onScroll, { passive: true });
-  onScroll();
-</script>
-</body>
-</html>
+</body></html>
